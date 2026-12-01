@@ -67,7 +67,7 @@
     "@gradle-tech/develocity-agent": "^4.1.1",
     "@jest/globals": "30.5.2",
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/properties-reader": "^2.1.1",
     "@typescript-eslint/eslint-plugin": "^7.14.1",
     "@typescript-eslint/parser": "^7.14.1",
