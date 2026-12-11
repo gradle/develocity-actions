@@ -113,6 +113,55 @@ jobs:
         run: |
           which npm | grep -q ".develocity-npm-wrapper/npm"
 
+  test-setup-maven:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Checkout Maven sample project
+        uses: actions/checkout@v7
+        with:
+          repository: 'gradle/develocity-build-config-samples'
+          path: 'sample'
+          ref: 'main'
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      # The committed dist is only updated once merged, so setup-maven is packaged from the sources under test
+      - name: Package setup-maven
+        run: |
+          npm ci
+          npm run package-maven-setup-main
+          npm run package-maven-setup-post
+      - name: Setup Develocity for Maven
+        uses: ./setup-maven
+        with:
+          develocity-url: ${{ env.DV_URL }}
+          develocity-auth: workload-identity
+          add-pr-comment: false
+      - name: Assert a short-lived token was exported
+        run: |
+          if [[ -z "$DEVELOCITY_ACCESS_KEY" ]]; then
+            echo "DEVELOCITY_ACCESS_KEY is not set: the GitHub OIDC token was not exchanged"
+            exit 1
+          fi
+      - name: Run Maven Build
+        working-directory: ./sample/common-develocity-maven-configuration
+        run: |
+          set -o pipefail
+          mvn initialize -B -Ddevelocity.url=${{ env.DV_URL }} | tee "$RUNNER_TEMP/maven.log"
+          grep -q "${{ env.DV_URL }}/s/" "$RUNNER_TEMP/maven.log"
+
   test-capture:
     runs-on: ubuntu-latest
     if: "github.event_name == 'pull_request'"

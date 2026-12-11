@@ -117,14 +117,33 @@ name: PR Build
 jobs:
   build:
       - name: Setup Maven
-        uses: gradle/develocity-actions/setup-maven@v2.0
+        uses: gradle/develocity-actions/setup-maven@v2.7
       - name: Build with Maven
         run: ./mvnw clean package
 [...]
 ```
 
 > [!NOTE]
-> When authenticated access is required to publish a Build Scan®, it is recommended to provide as input `develocity-access-key` to the `setup-maven` and/or `setup-npm` steps. This triggers a request for a [short-lived access token](https://docs.develocity.ai/current/reference/develocity-api/#short-lived-access-tokens) instead of relying on the `DEVELOCITY_ACCESS_KEY` environment variable.
+> When authenticated access is required to publish a Build Scan®, it is recommended to set `develocity-auth: workload-identity` (see [Workload identity](#workload-identity)) or to provide `develocity-access-key` to the `setup-maven` and/or `setup-npm` steps. Both trigger a request for a [short-lived access token](https://docs.develocity.ai/current/reference/develocity-api/#short-lived-access-tokens) instead of relying on the `DEVELOCITY_ACCESS_KEY` environment variable.
+
+To authenticate with [workload identity](#workload-identity) instead of a stored access key, grant the job the `id-token: write` permission and set `develocity-url` and `develocity-auth`:
+
+```yaml
+name: PR Build
+jobs:
+  build:
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Setup Maven
+        uses: gradle/develocity-actions/setup-maven@v2.7
+        with:
+          develocity-url: 'https://<develocity-server>'
+          develocity-auth: workload-identity
+      - name: Build with Maven
+        run: ./mvnw clean package
+```
 
 ---
 
@@ -209,7 +228,7 @@ name: PR Build
 jobs:
   build:
       - name: Setup Maven
-        uses: gradle/develocity-actions/setup-maven@v2.0
+        uses: gradle/develocity-actions/setup-maven@v2.7
         with:
           develocity-url: 'https://scans.gradle.com'
           develocity-injection-enabled: 'true'
@@ -313,7 +332,7 @@ name: PR Build
 jobs:
   build:
       - name: Setup Maven
-        uses: gradle/develocity-actions/setup-maven@v2.0
+        uses: gradle/develocity-actions/setup-maven@v2.7
       - name: Build with Maven
         run: ./mvnw clean package
 [...]
@@ -338,9 +357,9 @@ jobs:
       pull-requests: write
     steps:
       - name: Setup Build Scan link capture
-        uses: gradle/develocity-actions/setup-maven@v2.0
+        uses: gradle/develocity-actions/setup-maven@v2.7
       - name: Publish Build Scans
-        uses: gradle/develocity-actions/maven-publish-build-scan@v2.0
+        uses: gradle/develocity-actions/maven-publish-build-scan@v2.7
         with:
           develocity-url: 'https://<MY_DEVELOCITY_URL>'
           develocity-access-key: ${{ secrets.<DEVELOCITY_ACCESS_KEY> }}
@@ -391,10 +410,29 @@ name: PR Build
 jobs:
   build:
       - name: Setup npm
-        uses: gradle/develocity-actions/setup-npm@v2.0
+        uses: gradle/develocity-actions/setup-npm@v2.7
       - name: Build with npm
         run: npm run build
 [...]
+```
+
+To authenticate with [workload identity](#workload-identity) instead of a stored access key, grant the job the `id-token: write` permission and set `develocity-url` and `develocity-auth`:
+
+```yaml
+name: PR Build
+jobs:
+  build:
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Setup npm
+        uses: gradle/develocity-actions/setup-npm@v2.7
+        with:
+          develocity-url: 'https://<develocity-server>'
+          develocity-auth: workload-identity
+      - name: Build with npm
+        run: npm run build
 ```
 
 ### Action inputs
@@ -439,7 +477,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Setup Docker
-        uses: gradle/develocity-actions/setup-docker@v2.4
+        uses: gradle/develocity-actions/setup-docker@v2.7
         with:
           develocity-url: 'https://<develocity-server>'
           develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
@@ -534,7 +572,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Setup Develocity for Python
-        uses: gradle/develocity-actions/setup-python@v2.5
+        uses: gradle/develocity-actions/setup-python@v2.7
         with:
           develocity-url: 'https://<develocity-server>'
           develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
