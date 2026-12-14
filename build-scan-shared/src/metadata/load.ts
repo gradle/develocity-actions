@@ -1,11 +1,11 @@
 import path from 'path'
 
 import * as core from '@actions/core'
-import * as glob from '@actions/glob'
 // eslint-disable-next-line import/no-named-as-default
 import propertiesReader from 'properties-reader'
 
 import {BuildToolType} from '../buildTool/common'
+import {listFilesSync} from '../utils/files'
 
 export interface Job {
     prNumber?: number
@@ -30,9 +30,8 @@ export async function loadJobMetadata(buildToolType: BuildToolType, buildScanMet
     const builds: BuildMetadata[] = []
 
     // Collect build scan metadata
-    const globber = await glob.create(`${buildScanMetadataDir}/*.txt`, {matchDirectories: false})
-    const metadataFiles = await globber.glob()
-    if (!metadataFiles || metadataFiles.length === 0) {
+    const metadataFiles = listFilesSync(buildScanMetadataDir).filter(file => file.endsWith('.txt'))
+    if (metadataFiles.length === 0) {
         core.info(`No build Scan metadata to process`)
         return <Job>{}
     }

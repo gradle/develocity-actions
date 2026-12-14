@@ -1,15 +1,13 @@
 import {jest} from '@jest/globals'
 
-const mockGlob = jest.fn<() => Promise<string[]>>()
-const mockCreate = jest.fn<(patterns: string, options?: object) => Promise<{glob: () => Promise<string[]>}>>()
+const mockListFilesSync = jest.fn<(dir: string, recursive?: boolean) => string[]>()
 
-jest.unstable_mockModule('@actions/glob', () => ({
-    create: mockCreate
+jest.unstable_mockModule('../../src/utils/files', () => ({
+    listFilesSync: mockListFilesSync
 }))
 
-function setupGlob(matchedFiles: string[]): void {
-    mockGlob.mockResolvedValue(matchedFiles)
-    mockCreate.mockResolvedValue({glob: mockGlob})
+function setupFiles(files: string[]): void {
+    mockListFilesSync.mockReturnValue(files)
 }
 
 const mockExecOutput = jest.fn<() => Promise<object>>()
@@ -49,7 +47,7 @@ describe('publish', () => {
             .mockReturnValueOnce(Promise.resolve({stderr: '', exitCode: 0, stdout: 'Maven 1.0'}))
             .mockReturnValueOnce(Promise.resolve({stderr: '', exitCode: 0, stdout: 'Build Successful'}))
             .mockReturnValueOnce(Promise.resolve({stderr: '', exitCode: 0, stdout: 'Build Successful'}))
-        setupGlob([
+        setupFiles([
             '/home/foo/.m2/build-scan-data/1.42/previous/abcdef/scan.scan',
             '/home/foo/.m2/build-scan-data/1.42/previous/ghijkl/scan.scan'
         ])
@@ -66,7 +64,7 @@ describe('publish', () => {
     it('Publish build scan throws an error when java command fails', async () => {
         // given
         mockExecOutput.mockReturnValueOnce(Promise.resolve({stderr: 'java not found', exitCode: 1, stdout: ''}))
-        setupGlob([
+        setupFiles([
             '/home/foo/.m2/build-scan-data/1.42/previous/abcdef/scan.scan',
             '/home/foo/.m2/build-scan-data/1.42/previous/ghijkl/scan.scan'
         ])
@@ -80,7 +78,7 @@ describe('publish', () => {
         mockExecOutput
             .mockReturnValueOnce(Promise.resolve({stderr: '', exitCode: 0, stdout: 'Java 1.0'}))
             .mockReturnValueOnce(Promise.resolve({stderr: 'mvn not found', exitCode: 1, stdout: ''}))
-        setupGlob([
+        setupFiles([
             '/home/foo/.m2/build-scan-data/1.42/previous/abcdef/scan.scan',
             '/home/foo/.m2/build-scan-data/1.42/previous/ghijkl/scan.scan'
         ])
@@ -96,7 +94,7 @@ describe('publish', () => {
             .mockReturnValueOnce(Promise.resolve({stderr: '', exitCode: 0, stdout: 'Maven 1.0'}))
             .mockReturnValueOnce(Promise.resolve({stderr: 'mvn publication failed', exitCode: 1, stdout: ''}))
             .mockReturnValueOnce(Promise.resolve({stderr: '', exitCode: 0, stdout: 'Build Scan published'}))
-        setupGlob([
+        setupFiles([
             '/home/foo/.m2/build-scan-data/1.42/previous/abcdef/scan.scan',
             '/home/foo/.m2/build-scan-data/1.42/previous/ghijkl/scan.scan'
         ])
@@ -116,7 +114,7 @@ describe('publish', () => {
             .mockReturnValueOnce(Promise.resolve({stderr: '', exitCode: 0, stdout: 'Java 1.0'}))
             .mockReturnValueOnce(Promise.resolve({stderr: '', exitCode: 0, stdout: 'Maven 1.0'}))
             .mockReturnValueOnce(Promise.resolve({stderr: '', exitCode: 0, stdout: 'Build Successful'}))
-        setupGlob([
+        setupFiles([
             '/home/foo/.m2/build-scan-data/1.42</version></extension><extension><groupId>unknown</groupId><artifactId>unknown</artifactId><version>1/previous/abcdef/scan.scan',
             '/home/foo/.m2/build-scan-data/1.42/previous/ghi<jkl/scan.scan',
             '/home/foo/.m2/build-scan-data/1.42/previous/mnopqr/scan.scan'

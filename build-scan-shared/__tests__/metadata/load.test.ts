@@ -1,15 +1,13 @@
 import {jest} from '@jest/globals'
 
-const mockGlob = jest.fn<() => Promise<string[]>>()
-const mockCreate = jest.fn<(patterns: string, options?: object) => Promise<{glob: () => Promise<string[]>}>>()
+const mockListFilesSync = jest.fn<(dir: string, recursive?: boolean) => string[]>()
 
-jest.unstable_mockModule('@actions/glob', () => ({
-    create: mockCreate
+jest.unstable_mockModule('../../src/utils/files', () => ({
+    listFilesSync: mockListFilesSync
 }))
 
-function setupGlob(matchedFiles: string[]): void {
-    mockGlob.mockResolvedValue(matchedFiles)
-    mockCreate.mockResolvedValue({glob: mockGlob})
+function setupFiles(files: string[]): void {
+    mockListFilesSync.mockReturnValue(files)
 }
 
 const mockedPrNumber = 4242
@@ -34,9 +32,9 @@ describe('load', () => {
 
     it('Load build scan metadata succeeds', async () => {
         // given
-        setupGlob([
-            '/home/foo/.m2/build-scan-data/1.42/previous/abcdef/scan.scan',
-            '/home/foo/.m2/build-scan-data/1.42/previous/ghijkl/scan.scan'
+        setupFiles([
+            '/home/foo/.m2/build-scan-data/1.42/previous/abcdef/metadata.txt',
+            '/home/foo/.m2/build-scan-data/1.42/previous/ghijkl/metadata.txt'
         ])
 
         // when
@@ -49,7 +47,7 @@ describe('load', () => {
 
     it('Load build scan metadata does nothing without metadata file', async () => {
         // given
-        setupGlob([])
+        setupFiles([])
 
         // when
         const buildScanData = await loadJobMetadata(BuildToolType.MAVEN, 'buildScanMetadataDir')

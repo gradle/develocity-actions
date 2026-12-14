@@ -2,16 +2,14 @@ import {jest} from '@jest/globals'
 
 process.env['RUNNER_TEMP'] = '/tmp'
 
-const mockGlob = jest.fn<() => Promise<string[]>>()
-const mockCreate = jest.fn<(patterns: string, options?: object) => Promise<{glob: () => Promise<string[]>}>>()
+const mockListFilesSync = jest.fn<(dir: string, recursive?: boolean) => string[]>()
 
-jest.unstable_mockModule('@actions/glob', () => ({
-    create: mockCreate
+jest.unstable_mockModule('../../build-scan-shared/src/utils/files', () => ({
+    listFilesSync: mockListFilesSync
 }))
 
-function setupGlob(matchedFiles: string[]): void {
-    mockGlob.mockResolvedValue(matchedFiles)
-    mockCreate.mockResolvedValue({glob: mockGlob})
+function setupFiles(files: string[]): void {
+    mockListFilesSync.mockReturnValue(files)
 }
 
 const mockUploadArtifact = jest.fn()
@@ -38,7 +36,7 @@ describe('Post Setup Maven', () => {
 
     it('Post-execution with build scan succeeds', async () => {
         // Given
-        setupGlob(['/tmp/maven-build-scan-data/build-scan-data/foo.scan'])
+        setupFiles(['/tmp/maven-build-scan-data/build-scan-data/foo.scan'])
 
         // when
         await run()
@@ -50,7 +48,7 @@ describe('Post Setup Maven', () => {
 
     it('Post-execution without build scan does not upload artifact', async () => {
         // Given
-        setupGlob([])
+        setupFiles([])
 
         // when
         await run()

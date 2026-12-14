@@ -1,9 +1,9 @@
 import path from 'path'
 import * as exec from '@actions/exec'
-import * as glob from '@actions/glob'
 import * as core from '@actions/core'
 
 import * as auth from '../auth/auth'
+import {listFilesSync} from '../utils/files'
 import * as input from '../setup/input'
 import * as io from '../utils/io'
 
@@ -107,8 +107,9 @@ export abstract class PostPublishingBuildTool extends BuildTool {
         const buildToolCmd = this.getCommand()
         const publisherProjectDir = this.getPublisherProjectDir()
 
-        const globber = await glob.create(`${this.getBuildScanDataDir()}/**/${this.SCAN_FILENAME}`)
-        const scanFiles = await globber.glob()
+        const scanFiles = listFilesSync(this.getBuildScanDataDir(), true).filter(
+            file => path.basename(file) === this.SCAN_FILENAME
+        )
         if (scanFiles.length === 0) {
             core.info('Skipping the publication: No artifact found')
             return
