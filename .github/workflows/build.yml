@@ -115,6 +115,8 @@ jobs:
 
   test-setup-maven:
     runs-on: ubuntu-latest
+    # Fork PRs get no GitHub OIDC token, so no short-lived token can be exported
+    if: "github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"
     permissions:
       contents: read
       id-token: write

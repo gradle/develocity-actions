@@ -135,6 +135,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      pull-requests: write
     steps:
       - name: Setup Maven
         uses: gradle/develocity-actions/setup-maven@v2.7
