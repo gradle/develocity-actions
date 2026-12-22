@@ -2,6 +2,7 @@ import * as core from '@actions/core'
 import * as exec from '@actions/exec'
 
 import * as agent from './agent'
+import {maskCredentials} from './download'
 import * as input from '../../build-scan-shared/src/setup/input'
 import * as npmInput from './input'
 import * as io from '../../build-scan-shared/src/utils/io'
@@ -40,7 +41,9 @@ async function installDevelocityAgent(
     const agentDir = path.join(develocityAgentInstallLocation, '@gradle-tech', 'develocity-agent')
 
     if (agentUrlOverride) {
-        core.info(`Installing Develocity npm agent from overridden url ${agentUrlOverride} to ${agentDir}`)
+        core.info(
+            `Installing Develocity npm agent from overridden url ${maskCredentials(agentUrlOverride)} to ${agentDir}`
+        )
     } else {
         core.info(`Installing Develocity npm agent version ${version} to ${agentDir}`)
     }

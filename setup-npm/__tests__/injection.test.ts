@@ -6,19 +6,13 @@ import nock from 'nock'
 import os from 'os'
 import path from 'path'
 
-const realExec = await import('@actions/exec')
 const realIo = await import('@actions/io')
 
 const npm = jest.fn<(args: string[]) => Promise<number>>()
 
-// Only npm is fake, so that packages are really extracted
+// Only npm is fake
 jest.unstable_mockModule('@actions/exec', () => ({
-    exec: async (command: string, args: string[], options: object) => {
-        if (command === 'npm') {
-            return npm(args)
-        }
-        return command.startsWith('/fake/') ? 0 : realExec.exec(command, args, options)
-    }
+    exec: async (command: string, args: string[]) => (command === 'npm' ? npm(args) : 0)
 }))
 jest.unstable_mockModule('@actions/io', () => ({...realIo, which: async (binary: string) => `/fake/${binary}`}))
 
@@ -196,5 +190,82 @@ describe('Develocity npm agent installation', () => {
 
         expect(fs.readdirSync(path.dirname(agentDir))).toEqual([])
         expect(fs.readFileSync(path.join(location, 'path'), 'utf-8')).toBe('')
+    })
+
+    it('keeps the installed agent when pacote extracts nothing', async () => {
+        installExistingAgent()
+        setInput('develocity-npm-agent-version', '5,0,0')
+        npm.mockResolvedValue(0)
+
+        await expect(installDevelocity()).rejects.toThrow('no package was extracted')
+
+        expect(installedAgent()).toBe('existing')
+    })
+
+    it('replaces an agent that comes from a container image', async () => {
+        installExistingAgent()
+        setInput('develocity-npm-agent-version', 'latest')
+        const rename = fs.renameSync
+        jest.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+            if (from === agentDir) {
+                throw Object.assign(new Error('cross-device link not permitted'), {code: 'EXDEV'})
+            }
+            rename(from, to)
+        })
+
+        await installDevelocity()
+
+        expect(fs.readdirSync(agentDir)).toEqual(['package.json'])
+        expect(installedAgent()).toBe('from pacote')
+    })
+
+    it('starts over when another job installs the agent meanwhile', async () => {
+        setInput('develocity-npm-agent-version', 'latest')
+        const rename = fs.renameSync
+        let interfered = false
+        jest.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+            if (to === agentDir && !interfered) {
+                interfered = true
+                installExistingAgent()
+            }
+            rename(from, to)
+        })
+
+        await installDevelocity()
+
+        expect(interfered).toBe(true)
+        expect(fs.readdirSync(agentDir)).toEqual(['package.json'])
+    })
+
+    it('restores the installed agent when the new one cannot be moved', async () => {
+        installExistingAgent()
+        setInput('develocity-npm-agent-version', 'latest')
+        const rename = fs.renameSync
+        jest.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+            if (String(from).endsWith(`${path.sep}package`)) {
+                throw Object.assign(new Error('not permitted'), {code: 'EPERM'})
+            }
+            rename(from, to)
+        })
+
+        await expect(installDevelocity()).rejects.toThrow('not permitted')
+
+        expect(installedAgent()).toBe('existing')
+    })
+
+    it.each([
+        ['https://user:p%40ss@mirror.example.com/agent.tgz', ['p%40ss', 'p@ss', 'dXNlcjpwQHNz']],
+        ['https://to%2Fken@mirror.example.com/agent.tgz', ['to%2Fken', 'to/ken']]
+    ])('masks the credentials of %s', async (override, secrets) => {
+        setInput('develocity-npm-agent-url-override', override)
+
+        await installDevelocity()
+
+        for (const secret of secrets) {
+            expect(output).toContain(`::add-mask::${secret.replace('%', '%25')}`)
+        }
+        const log = output.split('\n').filter(line => !line.startsWith('::add-mask::'))
+        expect(log.join('\n')).toContain('https://mirror.example.com/agent.tgz')
+        expect(log.join('\n')).not.toContain(secrets[0])
     })
 })
