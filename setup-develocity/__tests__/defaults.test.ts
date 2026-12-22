@@ -32,6 +32,7 @@ describe('Build tool defaults without inputs', () => {
     it('applies the npm defaults', () => {
         expect(npmInput.getDevelocityNpmAgentUrlOverride()).toBe('')
         expect(npmInput.getDevelocityNpmAgentVersion()).toBe('5.0.0')
+        expect(npmInput.getDevelocityNpmAgentIntegrity()).toMatch(/^sha512-/)
         expect(npmInput.getDevelocityNpmAgentInstallLocation()).toBe('~/.node_libraries')
         expect(npmInput.getDevelocityPacoteVersion()).toBe('21.0.0')
     })

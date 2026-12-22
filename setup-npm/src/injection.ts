@@ -13,13 +13,14 @@ export async function installDevelocity(): Promise<void> {
     if (input.getDevelocityInjectionEnabled()) {
         const agentUrlOverride = npmInput.getDevelocityNpmAgentUrlOverride()
         const version = npmInput.getDevelocityNpmAgentVersion()
+        const integrity = npmInput.getDevelocityNpmAgentIntegrity()
         const agentInstallLocation = npmInput.getDevelocityNpmAgentInstallLocation()
         const expandedInstallLocation = agentInstallLocation.replace(/^~/, os.homedir())
         const wrappersDir = path.join(expandedInstallLocation, '.develocity-npm-wrapper')
 
         io.mkdirSync(wrappersDir)
 
-        await installDevelocityAgent(agentUrlOverride, version, expandedInstallLocation)
+        await installDevelocityAgent(agentUrlOverride, version, integrity, expandedInstallLocation)
         await createWrapperScripts(wrappersDir, expandedInstallLocation)
 
         configureEnvironment(wrappersDir)
@@ -32,6 +33,7 @@ export async function installDevelocity(): Promise<void> {
 async function installDevelocityAgent(
     agentUrlOverride: string,
     version: string,
+    integrity: string,
     develocityAgentInstallLocation: string
 ): Promise<void> {
     const agentDir = path.join(develocityAgentInstallLocation, '@gradle-tech', 'develocity-agent')
@@ -40,6 +42,14 @@ async function installDevelocityAgent(
         core.info(`Installing Develocity npm agent from overridden url ${agentUrlOverride} to ${agentDir}`)
     } else {
         core.info(`Installing Develocity npm agent version ${version} to ${agentDir}`)
+    }
+
+    if (!integrity) {
+        core.warning(
+            agentUrlOverride
+                ? 'No integrity is known for this Develocity npm agent, so the download is not verified. Set develocity-npm-agent-integrity to verify it'
+                : 'No integrity is known for this Develocity npm agent version, so it is only checked against the one the npm registry reports. Set develocity-npm-agent-integrity to verify it'
+        )
     }
 
     // Create the directory
@@ -55,9 +65,20 @@ async function installDevelocityAgent(
     const pacoteVersion = npmInput.getDevelocityPacoteVersion()
 
     try {
-        await exec.exec('npm', ['exec', '-y', '--', `pacote@${pacoteVersion}`, 'extract', packageName, agentDir])
+        await exec.exec('npm', [
+            'exec',
+            '-y',
+            '--',
+            `pacote@${pacoteVersion}`,
+            'extract',
+            packageName,
+            agentDir,
+            ...(integrity ? [`--integrity=${integrity}`] : [])
+        ])
         core.info('Develocity npm agent installed successfully')
     } catch (error) {
+        // pacote extracts while it verifies, so a rejected package can already be on disk
+        io.rmSync(agentDir)
         throw new Error(`Failed to install Develocity npm agent: ${error}`)
     }
 }

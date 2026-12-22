@@ -436,6 +436,18 @@ jobs:
         run: npm run build
 ```
 
+### Agent version and verification
+
+The default `develocity-npm-agent-version` is the agent version this release of the action was tested with. Set
+it to `latest` to always install the latest one.
+
+The action knows the SHA-512 integrity of agent versions `4.1.1` and `5.0.0`, and does not install a package that
+doesn't match. For any other version, or with `develocity-npm-agent-url-override`, provide it with
+`develocity-npm-agent-integrity`. Take it from a package whose
+[signature you verified](https://docs.develocity.ai/npm/current/npm-agent/). Without a known integrity the action
+logs a warning: a version from the npm registry is then only checked against the integrity the registry reports,
+and a package from an overridden URL is not checked at all.
+
 ### Action inputs
 
 | Name                                    | Description                                                                                                       | Default                    |
@@ -447,6 +459,7 @@ jobs:
 | `develocity-injection-enabled`          | *Optional*: Whether to enable or not Develocity npm agent injection                                               |                            |
 | `develocity-url`                        | *Optional*: Develocity server URL                                                                                 |                            |
 | `develocity-npm-agent-version`          | *Optional*: Develocity npm agent version to be injected (ignored when `develocity-npm-agent-url-override` is set) | `5.0.0`                    |
+| `develocity-npm-agent-integrity`        | *Optional*: Expected SHA-512 integrity of the agent package (`sha512-...`). Known for the default version         |                            |
 | `develocity-npm-agent-install-location` | *Optional*: Develocity npm agent installation location                                                            | `~/.node_libraries`        |
 | `develocity-pacote-version`             | *Optional*: Version of pacote to use to install the Develocity npm build agent                                    | `21.0.0`                   |
 | `develocity-allow-untrusted-server`     | *Optional*: Whether to allow communicating with untrusted server                                                  |                            |
