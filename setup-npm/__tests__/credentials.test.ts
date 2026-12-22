@@ -20,7 +20,13 @@ describe('maskCredentials', () => {
         expect(masked()).toEqual(secrets)
     })
 
-    it.each(['https://example.com/a.tgz', 'not a url'])('leaves %s alone', value => {
+    it.each(['/', '#', '?'])('rejects credentials with an unencoded %s without revealing them', character => {
+        const url = `https://user:pa${character}ss@example.com/a.tgz`
+
+        expect(() => maskCredentials(url)).toThrow(/^The URL override is not valid[^@]*$/)
+    })
+
+    it.each(['https://example.com/a.tgz', '/path/to/a.tgz'])('leaves %s alone', value => {
         expect(maskCredentials(value)).toBe(value)
         expect(masked()).toEqual([])
     })

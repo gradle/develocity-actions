@@ -23,13 +23,13 @@ export interface AgentPackage {
 export async function installAgent(
     {urlOverride, version, integrity}: AgentPackage,
     agentDir: string,
-    timeout = 30_000
+    timeout?: number
 ): Promise<void> {
     const tempDir = fs.mkdtempSync(path.join(process.env['RUNNER_TEMP'] || os.tmpdir(), 'develocity-npm-agent-'))
     const cache = path.join(tempDir, 'cache')
     try {
         // Missing from the types of pacote
-        const httpOptions = {timeout}
+        const httpOptions = timeout ? {timeout} : {}
         const content = await pacote.tarball(urlOverride || `${AGENT_PACKAGE}@${version}`, {
             ...httpOptions,
             cache,
@@ -43,7 +43,7 @@ export async function installAgent(
         if (!fs.existsSync(path.join(trialDir, 'package.json'))) {
             throw new Error('the package has no package.json')
         }
-        await extract(tarball, agentDir, cache)
+        await extract(tarball, trialDir, agentDir, cache)
     } finally {
         cleanUp(tempDir)
     }
@@ -62,17 +62,51 @@ function cleanUp(tempDir: string): void {
 
 /**
  * Jobs on a self-hosted runner can share agentDir, and pacote does not support concurrent extractions into one directory.
+ * An agent that is already complete must stay untouched, as another job can be using it.
  */
-async function extract(tarball: string, agentDir: string, cache: string): Promise<void> {
-    for (let attempt = 1; ; attempt++) {
+async function extract(tarball: string, expectedDir: string, agentDir: string, cache: string): Promise<void> {
+    let failure: unknown
+    for (let attempt = 1; attempt <= EXTRACTION_ATTEMPTS; attempt++) {
+        if (hasSameContent(expectedDir, agentDir)) {
+            return
+        }
         try {
             await pacote.extract(`file:${tarball}`, agentDir, {cache})
-            return
-        } catch (error) {
-            if (attempt === EXTRACTION_ATTEMPTS) {
-                throw error
+            if (hasSameContent(expectedDir, agentDir)) {
+                return
             }
-            await new Promise(resolve => setTimeout(resolve, Math.random() * attempt * 1000))
+            failure = new Error(`${agentDir} was changed during the installation`)
+        } catch (error) {
+            failure = error
         }
+        await new Promise(resolve => setTimeout(resolve, Math.random() * attempt * 1000))
     }
+    if (!hasSameContent(expectedDir, agentDir)) {
+        throw failure
+    }
+}
+
+function hasSameContent(expectedDir: string, actualDir: string): boolean {
+    try {
+        const expected = listFiles(expectedDir)
+        const actual = listFiles(actualDir)
+        return (
+            expected.length === actual.length &&
+            expected.every(
+                (file, index) =>
+                    file === actual[index] &&
+                    fs.readFileSync(path.join(expectedDir, file)).equals(fs.readFileSync(path.join(actualDir, file)))
+            )
+        )
+    } catch {
+        return false
+    }
+}
+
+function listFiles(dir: string): string[] {
+    return fs
+        .readdirSync(dir, {recursive: true, withFileTypes: true})
+        .filter(entry => !entry.isDirectory())
+        .map(entry => path.relative(dir, path.join(entry.parentPath, entry.name)))
+        .sort()
 }

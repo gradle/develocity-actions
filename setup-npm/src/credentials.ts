@@ -8,6 +8,11 @@ const PLACEHOLDER = /^(.{0,3}|x-oauth-basic)$/
  */
 export function maskCredentials(rawUrl: string): string {
     if (!URL.canParse(rawUrl)) {
+        if (rawUrl.includes('://')) {
+            throw new Error(
+                'The URL override is not valid. Special characters in its credentials, such as / # or ?, must be percent-encoded'
+            )
+        }
         return rawUrl
     }
     const url = new URL(rawUrl)

@@ -170,6 +170,25 @@ describe('Develocity npm agent installation', () => {
         expect(installedAgent()).toBe('2.0.0')
     })
 
+    it('does not touch an installed agent that is already the right one', async () => {
+        await installDevelocity()
+        const extract = jest.spyOn(pacote, 'extract')
+
+        await installDevelocity()
+
+        expect(extract.mock.calls.map(([, destination]) => destination)).not.toContain(agentDir)
+        expect(installedAgent()).toBe('2.0.0')
+    })
+
+    it('repairs an installed agent that is incomplete', async () => {
+        await installDevelocity()
+        fs.rmSync(path.join(agentDir, 'package.json'))
+
+        await installDevelocity()
+
+        expect(installedAgent()).toBe('2.0.0')
+    })
+
     it('succeeds when the temporary files cannot be deleted', async () => {
         jest.spyOn(fs, 'rmSync').mockImplementationOnce(() => {
             throw new Error('ENOTEMPTY')
