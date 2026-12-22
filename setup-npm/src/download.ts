@@ -1,20 +1,24 @@
 import * as core from '@actions/core'
 import {HttpClient} from '@actions/http-client'
-import type {OutgoingHttpHeaders} from 'http'
+import type {IncomingMessage, OutgoingHttpHeaders} from 'http'
 
 const MAXIMUM_ATTEMPTS = 3
 const MAXIMUM_REDIRECTS = 10
+const RESPONSE_TIMEOUT_MILLISECONDS = 60_000
 const REDIRECTS = [301, 302, 303, 307, 308]
+
+// Conventional passwords for servers that take a token as the user name, or too short to mask without garbling the log
+const PLACEHOLDER = /^(.{0,3}|x-oauth-basic)$/
 
 class PermanentError extends Error {}
 
 /**
  * Downloads the bytes exactly as the server sends them, whatever their `Content-Encoding`.
  */
-export async function download(url: string): Promise<Buffer> {
+export async function download(url: string, timeout = RESPONSE_TIMEOUT_MILLISECONDS): Promise<Buffer> {
     for (let attempt = 1; ; attempt++) {
         try {
-            return await downloadOnce(url)
+            return await downloadOnce(url, timeout)
         } catch (error) {
             if (error instanceof PermanentError || attempt === MAXIMUM_ATTEMPTS) {
                 throw error
@@ -25,17 +29,20 @@ export async function download(url: string): Promise<Buffer> {
     }
 }
 
-async function downloadOnce(rawUrl: string): Promise<Buffer> {
+async function downloadOnce(rawUrl: string, timeout: number): Promise<Buffer> {
     let {url, authorization} = splitCredentials(rawUrl)
     // Redirects are followed here because the client rejects relative ones
-    const client = new HttpClient('gradle/develocity-actions/setup-npm', [], {allowRedirects: false})
+    const client = new HttpClient('gradle/develocity-actions/setup-npm', [], {
+        allowRedirects: false,
+        socketTimeout: timeout
+    })
     for (let redirects = 0; redirects <= MAXIMUM_REDIRECTS; redirects++) {
         const headers: OutgoingHttpHeaders = authorization ? {authorization} : {}
         const response = await client.get(url.href, headers)
         const status = response.message.statusCode ?? 0
         const location = response.message.headers.location
         if (REDIRECTS.includes(status) && location) {
-            response.message.resume()
+            response.message.destroy()
             const next = new URL(location, url)
             if (url.protocol === 'https:' && next.protocol !== 'https:') {
                 throw new PermanentError(`${url.origin} redirects from HTTPS to ${next.protocol}`)
@@ -47,16 +54,32 @@ async function downloadOnce(rawUrl: string): Promise<Buffer> {
             continue
         }
         if (status !== 200) {
-            response.message.resume()
+            response.message.destroy()
             const message = `${url.origin} answered with status ${status}`
             throw status >= 500 || status === 408 || status === 429 ? new Error(message) : new PermanentError(message)
         }
-        if (!response.readBodyBuffer) {
-            throw new PermanentError('the HTTP client cannot read binary content')
-        }
-        return await response.readBodyBuffer()
+        return await readBody(response.message, timeout)
     }
     throw new PermanentError(`more than ${MAXIMUM_REDIRECTS} redirects`)
+}
+
+/**
+ * Deliberately not the client's own reader, which never settles when the connection drops or stalls.
+ */
+async function readBody(message: IncomingMessage, timeout: number): Promise<Buffer> {
+    const timer = setTimeout(
+        () => message.destroy(new Error(`the download did not complete within ${timeout / 1000}s`)),
+        timeout
+    )
+    try {
+        const chunks: Buffer[] = []
+        for await (const chunk of message) {
+            chunks.push(chunk)
+        }
+        return Buffer.concat(chunks)
+    } finally {
+        clearTimeout(timer)
+    }
 }
 
 /**
@@ -74,12 +97,15 @@ export function maskCredentials(rawUrl: string): string {
     }
     const rawUserInfo = /^[^:]+:\/\/([^/?#]*)@/.exec(rawUrl)?.[1] ?? ''
     const separator = rawUserInfo.indexOf(':')
-    // Without a password, the user name is the secret
-    const secrets = parsed.password
-        ? [rawUserInfo.substring(separator + 1), parsed.password, decode(parsed.password)]
-        : [rawUserInfo, parsed.username, decode(parsed.username)]
-    secrets.push(basicCredentials(parsed))
-    for (const secret of new Set(secrets.filter(Boolean))) {
+    const rawPassword = separator === -1 ? '' : rawUserInfo.substring(separator + 1)
+    const rawUsername = separator === -1 ? rawUserInfo : rawUserInfo.substring(0, separator)
+
+    const secrets = [rawUserInfo, `${parsed.username}:${parsed.password}`, basicCredentials(parsed)]
+    const parts = PLACEHOLDER.test(decode(parsed.password))
+        ? [rawUsername, parsed.username, decode(parsed.username)]
+        : [rawPassword, parsed.password, decode(parsed.password)]
+    secrets.push(...parts.filter(part => !PLACEHOLDER.test(part)))
+    for (const secret of new Set(secrets)) {
         core.setSecret(secret)
     }
     return withoutCredentials(parsed).href

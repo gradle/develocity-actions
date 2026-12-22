@@ -253,17 +253,51 @@ describe('Develocity npm agent installation', () => {
         expect(installedAgent()).toBe('existing')
     })
 
+    it('succeeds when the previous agent cannot be deleted', async () => {
+        installExistingAgent()
+        setInput('develocity-npm-agent-version', 'latest')
+        const remove = fs.rmSync
+        jest.spyOn(fs, 'rmSync').mockImplementation((target, options) => {
+            if (String(target).includes('.develocity-agent-')) {
+                throw Object.assign(new Error('directory not empty'), {code: 'ENOTEMPTY'})
+            }
+            remove(target, options)
+        })
+
+        await installDevelocity()
+
+        expect(installedAgent()).toBe('from pacote')
+        expect(output).toContain('Could not delete')
+    })
+
+    it('makes the agent readable whatever the modes in the package', async () => {
+        fs.chmodSync(path.join(location, 'package', 'package.json'), 0o600)
+        execFileSync('tar', ['czf', path.join(location, 'agent.tgz'), '-C', location, 'package'])
+        tarball = fs.readFileSync(path.join(location, 'agent.tgz'))
+        nock(MIRROR).get('/agent.tgz').reply(200, tarball)
+        setInput('develocity-npm-agent-url-override', `${MIRROR}/agent.tgz`)
+        setInput('develocity-npm-agent-integrity', integrityOf(tarball))
+
+        await installDevelocity()
+
+        expect(fs.statSync(path.join(agentDir, 'package.json')).mode & 0o777).toBe(0o644)
+    })
+
     it.each([
         ['https://user:p%40ss@mirror.example.com/agent.tgz', ['p%40ss', 'p@ss', 'dXNlcjpwQHNz']],
-        ['https://to%2Fken@mirror.example.com/agent.tgz', ['to%2Fken', 'to/ken']]
+        ['https://to%2Fken@mirror.example.com/agent.tgz', ['to%2Fken', 'to/ken']],
+        ['https://to%2Fken:x@mirror.example.com/agent.tgz', ['to%2Fken', 'to/ken', 'to%2Fken:x']]
     ])('masks the credentials of %s', async (override, secrets) => {
         setInput('develocity-npm-agent-url-override', override)
 
         await installDevelocity()
 
+        const masks = output.split('\n').filter(line => line.startsWith('::add-mask::'))
         for (const secret of secrets) {
-            expect(output).toContain(`::add-mask::${secret.replace('%', '%25')}`)
+            expect(masks).toContain(`::add-mask::${secret.replace('%', '%25')}`)
         }
+        expect(masks).not.toContain('::add-mask::x')
+        expect(masks).not.toContain('::add-mask::user')
         const log = output.split('\n').filter(line => !line.startsWith('::add-mask::'))
         expect(log.join('\n')).toContain('https://mirror.example.com/agent.tgz')
         expect(log.join('\n')).not.toContain(secrets[0])

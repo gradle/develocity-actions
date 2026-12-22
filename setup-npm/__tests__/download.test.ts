@@ -1,3 +1,5 @@
+import http from 'http'
+import type {AddressInfo} from 'net'
 import nock from 'nock'
 
 import {download} from '../src/download'
@@ -63,5 +65,42 @@ describe('Download of the Develocity npm agent', () => {
 
     it.each(['ftp://mirror.example.com/agent.tgz', 'agent.tgz'])('rejects %s', async url => {
         await expect(download(url)).rejects.toThrow('http(s) URL')
+    })
+
+    describe('when the first response is incomplete', () => {
+        let server: http.Server
+        let requests: number
+        let onFirstResponse: (response: http.ServerResponse) => void
+
+        beforeEach(async () => {
+            nock.enableNetConnect('127.0.0.1')
+            requests = 0
+            server = http.createServer((_request, response) => {
+                if (++requests > 1) {
+                    response.end('content')
+                    return
+                }
+                response.writeHead(200, {'Content-Length': 1000})
+                response.write('abc', () => onFirstResponse(response))
+            })
+            await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+        })
+
+        afterEach(async () => {
+            server.closeAllConnections()
+            await new Promise(resolve => server.close(resolve))
+        })
+
+        it.each([
+            ['drops', (response: http.ServerResponse) => void response.destroy()],
+            ['stalls', () => undefined]
+        ])('retries when the connection %s', async (_name, behaviour) => {
+            onFirstResponse = behaviour
+            const {port} = server.address() as AddressInfo
+
+            await expect(download(`http://127.0.0.1:${port}/agent.tgz`, 300)).resolves.toEqual(Buffer.from('content'))
+
+            expect(requests).toBe(2)
+        })
     })
 })

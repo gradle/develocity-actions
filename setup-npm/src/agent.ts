@@ -42,7 +42,18 @@ export async function installAgent(agent: AgentPackage, agentDir: string): Promi
         }
         replaceDirectory(agentDir, packageDir, stagingDir)
     } finally {
+        cleanUp(stagingDir)
+    }
+}
+
+/**
+ * It can hold the previous agent, whose files may belong to another user. That must not fail the installation.
+ */
+function cleanUp(stagingDir: string): void {
+    try {
         fs.rmSync(stagingDir, {recursive: true, force: true})
+    } catch (error) {
+        core.info(`Could not delete ${stagingDir}: ${error}`)
     }
 }
 
@@ -60,7 +71,21 @@ async function extractVerified(agent: AgentPackage, tarball: string, packageDir:
 
     fs.writeFileSync(tarball, content)
     // npm packages hold everything in a single top-level directory
-    await tar.x({file: tarball, cwd: packageDir, strip: 1, strict: true, preserveOwner: false})
+    await tar.x({
+        file: tarball,
+        cwd: packageDir,
+        strip: 1,
+        strict: true,
+        preserveOwner: false,
+        filter: (_, entry) => {
+            // As pacote does, so that every user can read the agent whatever the modes in the package
+            if ('type' in entry) {
+                const readable = entry.type === 'Directory' ? 0o777 : 0o666
+                entry.mode = ((entry.mode ?? 0) | readable) & ~0o022
+            }
+            return true
+        }
+    })
 }
 
 async function extractWithPacote(agent: AgentPackage, packageDir: string): Promise<void> {
