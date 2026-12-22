@@ -19,7 +19,7 @@ describe('Setup npm agent integrity', () => {
     })
 
     it.each(['garbage', 'sha512-abc', 'sha1-2jmj7l5rSw0yVb/vlWAYkK/YBwk=', 'a'.repeat(128)])(
-        'rejects %s, which pacote would ignore or check weakly',
+        'rejects %s, which is not a SHA-512 integrity',
         integrity => {
             expect(() => agentIntegrity('', '5.0.0', integrity)).toThrow('develocity-npm-agent-integrity')
         }

@@ -36,7 +36,8 @@ inputs:
   develocity-npm-agent-integrity:
     description: >-
       SHA-512 integrity the Develocity npm agent package must have, as in package-lock.json (sha512-...). Known for
-      the default version, so only needed with another version or with develocity-npm-agent-url-override
+      the default version, so only needed with another version or with develocity-npm-agent-url-override. Requires an
+      exact version
     required: false
   develocity-npm-agent-install-location:
     description: 'Develocity npm agent installation location (Default ~/.node_libraries)'
@@ -45,7 +46,7 @@ inputs:
     description: 'Whether to allow communicating with untrusted server'
     required: false
   develocity-pacote-version:
-    description: 'Version of pacote to use to install the Develocity npm build agent (Default 21.0.0)'
+    description: 'Version of pacote to use to install the Develocity npm build agent when its integrity is unknown (Default 21.0.0)'
     required: false
 
 runs:

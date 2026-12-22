@@ -1,6 +1,7 @@
 import * as core from '@actions/core'
 import * as exec from '@actions/exec'
 
+import * as agent from './agent'
 import * as input from '../../build-scan-shared/src/setup/input'
 import * as npmInput from './input'
 import * as io from '../../build-scan-shared/src/utils/io'
@@ -52,33 +53,18 @@ async function installDevelocityAgent(
         )
     }
 
-    // Create the directory
-    io.mkdirSync(agentDir)
-
-    // Use pacote to extract the agent
-    const packageName = agentUrlOverride
-        ? agentUrlOverride
-        : version === 'latest'
-          ? '@gradle-tech/develocity-agent'
-          : `@gradle-tech/develocity-agent@${version}`
-
-    const pacoteVersion = npmInput.getDevelocityPacoteVersion()
-
     try {
-        await exec.exec('npm', [
-            'exec',
-            '-y',
-            '--',
-            `pacote@${pacoteVersion}`,
-            'extract',
-            packageName,
-            agentDir,
-            ...(integrity ? [`--integrity=${integrity}`] : [])
-        ])
+        await agent.installAgent(
+            {
+                urlOverride: agentUrlOverride,
+                version,
+                integrity,
+                pacoteVersion: npmInput.getDevelocityPacoteVersion()
+            },
+            agentDir
+        )
         core.info('Develocity npm agent installed successfully')
     } catch (error) {
-        // pacote extracts while it verifies, so a rejected package can already be on disk
-        io.rmSync(agentDir)
         throw new Error(`Failed to install Develocity npm agent: ${error}`)
     }
 }

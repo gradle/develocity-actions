@@ -30,7 +30,6 @@ export function getDevelocityNpmAgentIntegrity(): string {
  */
 export function agentIntegrity(urlOverride: string, version: string, integrity: string): string {
     const explicit = integrity.trim()
-    // pacote skips the verification without an error when it cannot parse the integrity
     if (explicit && !/^sha512-[A-Za-z0-9+/]{86}==$/.test(explicit)) {
         throw new Error(
             "develocity-npm-agent-integrity is not a SHA-512 integrity: expected 'sha512-' followed by the hash in base64"
