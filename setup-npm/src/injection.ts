@@ -2,7 +2,7 @@ import * as core from '@actions/core'
 import * as exec from '@actions/exec'
 
 import * as agent from './agent'
-import {maskCredentials} from './download'
+import {maskCredentials} from './credentials'
 import * as input from '../../build-scan-shared/src/setup/input'
 import * as npmInput from './input'
 import * as io from '../../build-scan-shared/src/utils/io'
@@ -57,15 +57,7 @@ async function installDevelocityAgent(
     }
 
     try {
-        await agent.installAgent(
-            {
-                urlOverride: agentUrlOverride,
-                version,
-                integrity,
-                pacoteVersion: npmInput.getDevelocityPacoteVersion()
-            },
-            agentDir
-        )
+        await agent.installAgent({urlOverride: agentUrlOverride, version, integrity}, agentDir)
         core.info('Develocity npm agent installed successfully')
     } catch (error) {
         throw new Error(`Failed to install Develocity npm agent: ${error}`)

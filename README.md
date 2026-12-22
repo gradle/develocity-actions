@@ -448,12 +448,9 @@ doesn't match. For any other version, or with `develocity-npm-agent-url-override
 logs a warning: a version from the npm registry is then only checked against the integrity the registry reports,
 and a package from an overridden URL is not checked at all.
 
-An integrity can only be verified for an exact version, not for `latest`. An agent whose integrity is known is
-downloaded, verified and extracted by the action itself. Otherwise the action runs
-[pacote](https://github.com/npm/pacote), which npm downloads together with its dependencies on each run. Only the
-version of pacote itself is fixed, so provide the integrity to avoid running it.
-
-An agent that is already installed is only replaced once the new one is complete and verified.
+An agent that is already installed is only replaced once the new one is downloaded and verified. A server behind
+`develocity-npm-agent-url-override` must not send the package with a `Content-Encoding` header: the integrity would be
+computed on the decoded content, and not match.
 
 ### Action inputs
 
@@ -468,7 +465,7 @@ An agent that is already installed is only replaced once the new one is complete
 | `develocity-npm-agent-version`          | *Optional*: Develocity npm agent version to be injected (ignored when `develocity-npm-agent-url-override` is set) | `5.0.0`                    |
 | `develocity-npm-agent-integrity`        | *Optional*: Expected SHA-512 integrity of the agent package (`sha512-...`). Known for the default version         |                            |
 | `develocity-npm-agent-install-location` | *Optional*: Develocity npm agent installation location                                                            | `~/.node_libraries`        |
-| `develocity-pacote-version`             | *Optional*: Version of pacote to use to install an agent whose integrity is unknown                               | `21.0.0`                   |
+| `develocity-pacote-version`             | *Deprecated*: Ignored, pacote is now bundled with the action                                                      |                            |
 | `develocity-allow-untrusted-server`     | *Optional*: Whether to allow communicating with untrusted server                                                  |                            |
 | `develocity-npm-agent-url-override`     | *Optional*: Override the URL to use to download the Develocity NPM agent                                          |                            |
 

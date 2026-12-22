@@ -41,7 +41,3 @@ export function agentIntegrity(urlOverride: string, version: string, integrity: 
 export function getDevelocityNpmAgentInstallLocation(): string {
     return sharedInput.getInput('develocity-npm-agent-install-location') || '~/.node_libraries'
 }
-
-export function getDevelocityPacoteVersion(): string {
-    return sharedInput.getInput('develocity-pacote-version') || '21.0.0'
-}
