@@ -113,6 +113,63 @@ jobs:
         run: |
           which npm | grep -q ".develocity-npm-wrapper/npm"
 
+  test-setup-develocity-docker:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      # The committed dist is only updated once merged, so setup-develocity is packaged from the sources under test
+      - name: Package setup-develocity
+        run: |
+          npm ci
+          npm run package-develocity-setup-main
+          npm run package-develocity-setup-post
+      - name: Setup Develocity for Docker
+        uses: ./setup-develocity
+        with:
+          build-tools: docker
+          develocity-url: ${{ env.DV_URL }}
+          develocity-auth: workload-identity
+      # Setup errors are only logged as warnings, so they would not fail the job
+      - name: Assert the agent is waiting for builds
+        run: |
+          grep "waiting for builds" "$RUNNER_TEMP"/develocity-docker-agent-*/develocity-docker-agent.log
+      # Exporting to a directory leaves the agent no image to scan for packages, which would pull a scanner image
+      - name: Build an image
+        run: |
+          mkdir -p "$RUNNER_TEMP/docker-sample"
+          cd "$RUNNER_TEMP/docker-sample"
+          echo "sample" > sample.txt
+          printf 'FROM scratch\nCOPY sample.txt /\n' > Dockerfile
+          docker build --output type=local,dest=out .
+      - name: Assert the agent captured the build
+        env:
+          # Fork PRs get no GitHub OIDC token, so Develocity rejects the Build Scan of the captured build
+          EXPECT_PUBLISHED: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          log=$(ls "$RUNNER_TEMP"/develocity-docker-agent-*/develocity-docker-agent.log)
+          expected='failed to publish scan for ref='
+          if [[ "$EXPECT_PUBLISHED" == "true" ]]; then
+            expected="scan published: ${{ env.DV_URL }}/s/"
+          fi
+          for _ in {1..60}; do
+            if grep -E "$expected" "$log"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Not found in the agent log: $expected"
+          cat "$log"
+          exit 1
+
   test-setup-maven:
     runs-on: ubuntu-latest
     # Fork PRs get no GitHub OIDC token, so no short-lived token can be exported
