@@ -5,6 +5,8 @@ import pacote from 'pacote'
 import path from 'path'
 
 const AGENT_PACKAGE = '@gradle-tech/develocity-agent'
+
+// Enough for 10 concurrent installations into one directory in local runs
 const EXTRACTION_ATTEMPTS = 5
 
 export interface AgentPackage {
@@ -14,10 +16,9 @@ export interface AgentPackage {
 }
 
 /**
- * Installs the agent into agentDir, replacing the content of the directory.
- *
- * pacote would extract a package while it downloads and verifies it. Getting the whole package first leaves agentDir
- * untouched when the download fails or the integrity does not match.
+ * pacote empties its destination before it reads the package, so agentDir must only be given to it with a package that
+ * is known to be valid. Renaming a directory over agentDir is not an option: it fails when agentDir is a mount point or
+ * comes from a container image.
  */
 export async function installAgent(
     {urlOverride, version, integrity}: AgentPackage,
@@ -27,7 +28,7 @@ export async function installAgent(
     const tempDir = fs.mkdtempSync(path.join(process.env['RUNNER_TEMP'] || os.tmpdir(), 'develocity-npm-agent-'))
     const cache = path.join(tempDir, 'cache')
     try {
-        // Not declared by the types, but passed on to the HTTP client
+        // Missing from the types of pacote
         const httpOptions = {timeout}
         const content = await pacote.tarball(urlOverride || `${AGENT_PACKAGE}@${version}`, {
             ...httpOptions,
@@ -36,6 +37,12 @@ export async function installAgent(
         })
         const tarball = path.join(tempDir, 'agent.tgz')
         fs.writeFileSync(tarball, content)
+
+        const trialDir = path.join(tempDir, 'package')
+        await pacote.extract(`file:${tarball}`, trialDir, {cache})
+        if (!fs.existsSync(path.join(trialDir, 'package.json'))) {
+            throw new Error('the package has no package.json')
+        }
         await extract(tarball, agentDir, cache)
     } finally {
         cleanUp(tempDir)
@@ -43,7 +50,7 @@ export async function installAgent(
 }
 
 /**
- * pacote can still be writing to its cache after a failure, and a leftover must not hide the outcome of the installation.
+ * pacote can still write to its cache after a failure.
  */
 function cleanUp(tempDir: string): void {
     try {
@@ -54,8 +61,7 @@ function cleanUp(tempDir: string): void {
 }
 
 /**
- * On a self-hosted runner another job can be installing into the same directory, which makes both extractions fail.
- * The random delay keeps them from colliding again.
+ * Jobs on a self-hosted runner can share agentDir, and pacote does not support concurrent extractions into one directory.
  */
 async function extract(tarball: string, agentDir: string, cache: string): Promise<void> {
     for (let attempt = 1; ; attempt++) {

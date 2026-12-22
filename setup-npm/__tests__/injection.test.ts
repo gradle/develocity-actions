@@ -117,6 +117,17 @@ describe('Develocity npm agent installation', () => {
         expect(fs.readdirSync(path.join(location, 'temp'))).toEqual([])
     })
 
+    it('keeps the installed agent when the server sends something else than a package', async () => {
+        installExistingAgent()
+        respond = response => response.end('<html>Log in</html>')
+        const extract = jest.spyOn(pacote, 'extract')
+
+        await expect(installDevelocity()).rejects.toThrow('Failed to install Develocity npm agent')
+
+        expect(installedAgent()).toBe('1.0.0')
+        expect(extract).toHaveBeenCalledTimes(1)
+    })
+
     it('fails on a version that is not valid', async () => {
         installExistingAgent()
         setInput('develocity-npm-agent-url-override', '')
@@ -143,11 +154,19 @@ describe('Develocity npm agent installation', () => {
     })
 
     it('extracts again when another job disturbs the extraction', async () => {
-        const extract = jest.spyOn(pacote, 'extract').mockRejectedValueOnce(new Error('ENOTEMPTY'))
+        const extract = pacote.extract
+        let disturbed = false
+        jest.spyOn(pacote, 'extract').mockImplementation(async (spec, destination, options) => {
+            if (destination === agentDir && !disturbed) {
+                disturbed = true
+                throw new Error('ENOTEMPTY')
+            }
+            return extract(spec, destination, options)
+        })
 
         await installDevelocity()
 
-        expect(extract).toHaveBeenCalledTimes(2)
+        expect(disturbed).toBe(true)
         expect(installedAgent()).toBe('2.0.0')
     })
 
