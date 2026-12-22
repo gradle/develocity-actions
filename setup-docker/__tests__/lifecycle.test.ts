@@ -82,6 +82,11 @@ function waitForExit(pid: number): void {
 
 describe('Develocity Docker agent lifecycle', () => {
     jest.setTimeout(30000)
+    let stdout: ReturnType<typeof jest.spyOn>
+
+    function output(): string {
+        return stdout.mock.calls.map(([chunk]: unknown[]) => String(chunk)).join('')
+    }
 
     beforeEach(() => {
         process.env['PATH'] = `${bin}${path.delimiter}${process.env['PATH']}`
@@ -89,7 +94,7 @@ describe('Develocity Docker agent lifecycle', () => {
         process.env['GITHUB_STATE'] = stateFile
         fs.writeFileSync(stateFile, '')
         fs.writeFileSync(history, '')
-        jest.spyOn(process.stdout, 'write').mockImplementation(() => true)
+        stdout = jest.spyOn(process.stdout, 'write').mockImplementation(() => true)
     })
 
     afterEach(() => {
@@ -117,6 +122,18 @@ describe('Develocity Docker agent lifecycle', () => {
         expect(first['develocity-docker-agent-buildx-builder']).toBe('resolved-builder')
         expect(fs.readFileSync(first['develocity-docker-agent-log'], 'utf-8')).toContain(
             'BUILDX_BUILDER=resolved-builder'
+        )
+    })
+
+    it('warns when the agent runs but cannot watch the builder it was started for', async () => {
+        process.env['FAKE_AGENT'] =
+            'echo "no Build Scans for builds on the current builder: BuildKit is too old"; echo "waiting for builds"; sleep 30'
+
+        await start(configuration)
+        started.push(Number(savedState()['develocity-docker-agent-pid']))
+
+        expect(output()).toContain(
+            "::warning::Builds on the buildx builder 'resolved-builder' get no Build Scan: BuildKit is too old"
         )
     })
 

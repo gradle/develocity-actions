@@ -9,6 +9,8 @@ import * as jar from './jar'
 
 const AGENT_LOG_NAME = 'develocity-docker-agent.log'
 const SUBSCRIBED_MARKER = 'waiting for builds'
+// As of 0.9.2 the agent stays up for the other builders, and still logs that it is waiting for builds after this
+const BUILDER_NOT_WATCHED = /no Build Scans for builds on the current builder: (.*)/
 // The agent's wording changed after 0.9.0, so accept both here and below
 const SCAN_PUBLISHED = /(?:scan published|Build Scan published to Develocity): (\S+)/
 const BUILD_NOT_PUBLISHED = [
@@ -88,7 +90,7 @@ export async function start(configuration: AgentConfiguration): Promise<void> {
     core.saveState(STATE_HISTORY_BASELINE, baseline ? JSON.stringify(baseline) : '')
     core.saveState(STATE_BUILDX_BUILDER, builder)
 
-    await waitForSubscription(agent, logFile)
+    await waitForSubscription(agent, logFile, builder)
 }
 
 /**
@@ -284,10 +286,16 @@ function spawnAgent(
     return agent
 }
 
-async function waitForSubscription(agent: ChildProcess, logFile: string): Promise<void> {
+async function waitForSubscription(agent: ChildProcess, logFile: string, builder: string): Promise<void> {
     for (let elapsed = 0; elapsed < SUBSCRIPTION_TIMEOUT_SECONDS; elapsed++) {
-        if (readLog(logFile).includes(SUBSCRIBED_MARKER)) {
-            core.info('Develocity Docker agent subscribed to BuildKit')
+        const log = readLog(logFile)
+        if (log.includes(SUBSCRIBED_MARKER)) {
+            const reason = BUILDER_NOT_WATCHED.exec(log)?.[1]
+            if (reason === undefined) {
+                core.info('Develocity Docker agent subscribed to BuildKit')
+            } else {
+                core.warning(`Builds on the buildx builder '${builder || 'current'}' get no Build Scan: ${reason}`)
+            }
             return
         }
         if (agent.exitCode !== null || agent.signalCode !== null) {
