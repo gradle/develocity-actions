@@ -13,7 +13,7 @@ const CACHE_KEY_PREFIX = 'develocity-docker-agent-'
  * Provides the agent jar, from the GitHub Actions cache when possible.
  *
  * The jar is only cached when its checksum is known. The checksum is the cache key, and is verified on
- * every use, so a cached jar is trusted no more than a downloaded one.
+ * every use. It covers the jar only: restoring extracts whatever else the cache entry holds.
  */
 export async function provideAgentJar(url: string, sha256: string, tempDirectory: string): Promise<string> {
     if (!sha256) {
