@@ -12,6 +12,7 @@ export async function start(accessToken: string): Promise<void> {
         accessKey: accessToken,
         projectId: input.getDevelocityProjectId(),
         agentUrl: input.getAgentUrl(),
+        agentSha256: input.getAgentSha256(),
         packageScanEnabled: input.getPackageScanEnabled(),
         allowUntrustedServer: input.getDevelocityAllowUntrustedServer(),
         buildxBuilder: input.getBuildxBuilder(),
