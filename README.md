@@ -467,7 +467,7 @@ produces no history record and is not captured.
 
 Insert the `Setup Docker` step in each job that builds an image, before the build runs. The agent is
 stopped automatically when the job ends, and the scans it published are written to the job summary.
-A job that builds on more than one builder can add one step per builder.
+One step covers every builder the job uses.
 
 ```yaml
 name: PR Build
@@ -506,11 +506,17 @@ build arg, or an invalid one, and it never reaches the name on the scan.
 
 #### Builds on their own builder
 
-The agent attaches to whichever buildx builder is current when it starts, so the builder has to
-exist by then. Put the `Setup Docker` step after `docker/setup-buildx-action` or
-`docker buildx create`. A builder made current with `--use`, which `docker/setup-buildx-action` does
-by default, needs no further configuration. A job that builds on a builder that is not the current
-one has to name it through `buildx-builder`, otherwise those builds are invisible to the agent.
+The agent attaches to the current buildx builder when it starts, or to the one named by
+`buildx-builder`. It then connects to any other builder when a build first runs on it, so one
+`Setup Docker` step is enough. Later ones that publish to the same server start no second agent, and
+their inputs are ignored.
+
+Put the step after `docker/setup-buildx-action` or `docker buildx create`. The post steps of a job run
+in reverse order, so the scans are then published before `docker/setup-buildx-action` removes its
+builder.
+
+Agents older than `0.9.2` only see the builder they attached to. With those, add one step per builder, and
+name each builder that is not the current one through `buildx-builder`.
 
 #### Agent version
 
@@ -544,7 +550,7 @@ Without one, the action logs a warning, and downloads the jar on every run witho
 | `develocity-docker-agent-sha256`       | *Optional*: SHA-256 the agent jar must have. Needed to verify and cache a version unknown to the action, or a URL  | known versions only        |
 | `develocity-docker-agent-java-home`    | *Optional*: JDK 21 or later used to run the agent. Detected from the runner when not set                           |                            |
 | `develocity-package-scan-enabled`      | *Optional*: Whether to catalogue the packages contained in each built image                                        | `true`                     |
-| `buildx-builder`                       | *Optional*: Name of the buildx builder to attach to. Required when the job builds on a builder that is not current |                            |
+| `buildx-builder`                       | *Optional*: Name of the buildx builder to attach to at startup, instead of the current one                         |                            |
 | `drain-timeout`                        | *Optional*: Seconds to wait for the agent to publish every captured build before stopping it. `0` skips the wait   | `300`                      |
 | `shutdown-timeout`                     | *Optional*: Seconds the agent may spend on the build in flight once it has been signalled to stop                  | `120`                      |
 | `add-job-summary`                      | *Optional*: Whether to add or not a job summary listing the published Build Scans                                  | `true`                     |

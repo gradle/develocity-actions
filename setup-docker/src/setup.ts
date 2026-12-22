@@ -26,7 +26,9 @@ export async function start(accessToken: string): Promise<void> {
  */
 export async function stop(): Promise<void> {
     const scans = await agent.stop(input.getDrainTimeout(), input.getShutdownTimeout())
-    await dumpSummary(scans, input.getAddJobSummary())
+    if (scans) {
+        await dumpSummary(scans, input.getAddJobSummary())
+    }
 }
 
 async function dumpSummary(scans: string[], addJobSummary: boolean): Promise<void> {

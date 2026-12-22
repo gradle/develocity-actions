@@ -9,6 +9,9 @@ const {
     agentEnvironment,
     buildOutcomes,
     isZombie,
+    listBuildRefs,
+    newBuildRefs,
+    nodesNotWatched,
     newBuilds,
     parseBuilderName,
     parseHistoryBaseline,
@@ -19,7 +22,7 @@ const {
     resolveJavaExecutable
 } = await import('../src/agent')
 
-type HistoryRecord = {ref: string; createdAt: string; completed: boolean}
+type HistoryRecord = {ref: string; build: string; createdAt: string; completed: boolean}
 
 /** Writes a fake JDK whose `java -version` writes to stderr, as most real JDKs do. */
 function fakeJdk(versionOutput: string): string {
@@ -31,8 +34,8 @@ function fakeJdk(versionOutput: string): string {
     return javaHome
 }
 
-function record(ref: string, createdAt: string, completed = true): HistoryRecord {
-    return {ref, createdAt, completed}
+function record(ref: string, createdAt: string, completed = true, build = ref): HistoryRecord {
+    return {ref, build, createdAt, completed}
 }
 
 /** Lists `all` the way buildx 0.23 and later does: running records first, at most 50 completed ones, filtered. */
@@ -141,6 +144,22 @@ describe('Develocity Docker agent', () => {
             expect(buildOutcomes(log, new Set(['new'])).settled).toBe(1)
         })
 
+        it('expects one outcome per node for a build that ran on several', () => {
+            const expected = new Set(['x/x0/ref1', 'x/x1/ref1'])
+            const published = 'INFO Build Scan published to Develocity: https://develocity.example.com/s/a'
+            const sameWorker = 'INFO build ref=ref1 was already published'
+
+            expect(buildOutcomes(published, expected).settled).toBe(1)
+            expect(buildOutcomes(`${published}\n${published}`, expected).settled).toBe(2)
+            expect(buildOutcomes(`${published}\n${sameWorker}`, expected).settled).toBe(2)
+        })
+
+        it('leaves out the scans an earlier step waited for', () => {
+            const published = 'INFO Build Scan published to Develocity: https://develocity.example.com/s/a'
+
+            expect(buildOutcomes(published, new Set(['ref2']), 1).settled).toBe(0)
+        })
+
         it('ignores builds that are not expected', () => {
             const log = [
                 'INFO ignoring build created before the agent started at 2026-10-02T12:00:00Z (ref=old)',
@@ -160,6 +179,37 @@ describe('Develocity Docker agent', () => {
             const log = 'ERROR build history consumer failed on type=STARTED ref=new'
 
             expect(buildOutcomes(log, new Set(['new'])).settled).toBe(0)
+        })
+    })
+
+    describe('newBuildRefs', () => {
+        it('groups the builds started since the baseline by builder', () => {
+            const refs = ['default/default/old', 'default/default/new', 'x/x0/one', 'x/x1/two']
+
+            expect([...newBuildRefs(refs, new Set(['default/default/old']))]).toEqual([
+                ['default', ['default/default/new']],
+                ['x', ['x/x0/one', 'x/x1/two']]
+            ])
+        })
+    })
+
+    describe('nodesNotWatched', () => {
+        const failed = 'WARN no Build Scans for builds on builder x node x1: it declares no platform'
+
+        it('names the nodes the agent gave up on', () => {
+            expect(nodesNotWatched(failed)).toEqual(new Set(['x/x1']))
+        })
+
+        it('leaves out a node the agent reached later', () => {
+            const reached = 'INFO publishing builds of builder x node x1 (driver remote, endpoint tcp://x1)'
+
+            expect(nodesNotWatched(`${failed}\n${reached}`).size).toBe(0)
+        })
+    })
+
+    describe('listBuildRefs', () => {
+        it('returns nothing for a directory that does not exist yet', () => {
+            expect(listBuildRefs('/does/not/exist')).toEqual([])
         })
     })
 
@@ -298,8 +348,8 @@ describe('Develocity Docker agent', () => {
             ].join('\n')
 
             expect(parseHistoryRecords(output)).toEqual([
-                record('ref2', '2026-10-02T13:31:29.252562125Z', false),
-                record('ref1', '2026-10-02T13:30:00.1Z')
+                record('ref2', '2026-10-02T13:31:29.252562125Z', false, 'default/default/ref2'),
+                record('ref1', '2026-10-02T13:30:00.1Z', true, 'default/default/ref1')
             ])
         })
 
