@@ -138,37 +138,45 @@ jobs:
           build-tools: docker
           develocity-url: ${{ env.DV_URL }}
           develocity-auth: workload-identity
+      - name: Setup Develocity for Docker again
+        uses: ./setup-develocity
+        with:
+          build-tools: docker
+          develocity-url: ${{ env.DV_URL }}
+          develocity-auth: workload-identity
       # Setup errors are only logged as warnings, so they would not fail the job
-      - name: Assert the agent is waiting for builds
+      - name: Assert a single agent is waiting for builds
         run: |
+          [[ $(ls "$RUNNER_TEMP"/develocity-docker-agent-*/develocity-docker-agent.log | wc -l) -eq 1 ]]
           grep "waiting for builds" "$RUNNER_TEMP"/develocity-docker-agent-*/develocity-docker-agent.log
       # Exporting to a directory leaves the agent no image to scan for packages, which would pull a scanner image
-      - name: Build an image
+      - name: Build an image on two builders
         run: |
           mkdir -p "$RUNNER_TEMP/docker-sample"
           cd "$RUNNER_TEMP/docker-sample"
           echo "sample" > sample.txt
           printf 'FROM scratch\nCOPY sample.txt /\n' > Dockerfile
           docker build --output type=local,dest=out .
-      - name: Assert the agent captured the build
+          docker buildx create --name other
+          docker build --builder other --output type=local,dest=out-other .
+      - name: Assert the agent captured each build once
         env:
-          # Fork PRs get no GitHub OIDC token, so Develocity rejects the Build Scan of the captured build
+          # Fork PRs get no GitHub OIDC token, so Develocity rejects the Build Scans of the captured builds
           EXPECT_PUBLISHED: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           log=$(ls "$RUNNER_TEMP"/develocity-docker-agent-*/develocity-docker-agent.log)
-          expected='failed to publish scan for ref='
+          expected='failed to publish Build Scan for ref='
           if [[ "$EXPECT_PUBLISHED" == "true" ]]; then
-            expected="scan published: ${{ env.DV_URL }}/s/"
+            expected="Build Scan published to Develocity: ${{ env.DV_URL }}/s/"
           fi
           for _ in {1..60}; do
-            if grep -E "$expected" "$log"; then
-              exit 0
+            if [[ $(grep -c "$expected" "$log") -ge 2 ]]; then
+              break
             fi
             sleep 1
           done
-          echo "Not found in the agent log: $expected"
           cat "$log"
-          exit 1
+          [[ $(grep -c "$expected" "$log") -eq 2 ]]
 
   test-setup-maven:
     runs-on: ubuntu-latest

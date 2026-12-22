@@ -545,7 +545,7 @@ Without one, the action logs a warning, and downloads the jar on every run witho
 | `develocity-oidc-audience`             | *Optional*: Audience of the GitHub OIDC token, which has to match the workload identity rule                       | origin of `develocity-url` |
 | `develocity-project-id`                | *Optional*: Develocity project identifier sent when requesting a scan token for a build that declares none         |                            |
 | `develocity-allow-untrusted-server`    | *Optional*: Whether to allow communicating with untrusted server                                                   |                            |
-| `develocity-docker-agent-version`      | *Optional*: Develocity Docker agent version (ignored when `develocity-docker-agent-url-override` is set)           | `0.9.0`                    |
+| `develocity-docker-agent-version`      | *Optional*: Develocity Docker agent version (ignored when `develocity-docker-agent-url-override` is set)           | `0.9.2`                    |
 | `develocity-docker-agent-url-override` | *Optional*: Override the URL to use to download the Develocity Docker agent jar                                    |                            |
 | `develocity-docker-agent-sha256`       | *Optional*: SHA-256 the agent jar must have. Needed to verify and cache a version unknown to the action, or a URL  | known versions only        |
 | `develocity-docker-agent-java-home`    | *Optional*: JDK 21 or later used to run the agent. Detected from the runner when not set                           |                            |

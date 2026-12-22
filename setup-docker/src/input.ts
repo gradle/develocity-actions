@@ -5,7 +5,7 @@ import * as sharedInput from '../../build-scan-shared/src/input'
 const DEFAULT_AGENT_BASE_URL = 'https://develocity-docker-build-agent.gradle.com'
 
 // The version this release of the action was tested with
-const DEFAULT_AGENT_VERSION = '0.9.0'
+const DEFAULT_AGENT_VERSION = '0.9.2'
 
 // Only add the checksum of a jar whose signature was verified
 const KNOWN_AGENT_SHA256: Record<string, string> = {
