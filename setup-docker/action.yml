@@ -35,6 +35,12 @@ inputs:
   develocity-docker-agent-url-override:
     description: 'Override the URL to use to download the Develocity Docker agent jar'
     required: false
+  develocity-docker-agent-sha256:
+    description: >-
+      SHA-256 the Develocity Docker agent jar must have. Known for the versions published when this action was
+      released, so only needed with another version or with develocity-docker-agent-url-override. The jar is
+      neither verified nor cached when its SHA-256 is unknown
+    required: false
   develocity-docker-agent-java-home:
     description: 'JDK 21 or later used to run the agent. Detected from the runner when not set'
     required: false

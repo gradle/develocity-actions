@@ -1,5 +1,6 @@
 # 🚀 Improvements
--
+- `setup-docker` verifies the SHA-256 of the Develocity Docker agent
+- `setup-docker` caches the Develocity Docker agent in the GitHub Actions cache
 
 # 🐛 Bug fixes
 -

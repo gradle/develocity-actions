@@ -47,6 +47,7 @@ describe('Build tool defaults without inputs', () => {
         expect(dockerInput.getAgentUrl()).toBe(
             'https://develocity-docker-build-agent.gradle.com/develocity-docker-agent-0.9.0.jar'
         )
+        expect(dockerInput.getAgentSha256()).toBe('16943826bc7a03d76104e962e02d72880391e06b0fcd5bff43e76ba51b9d5ec3')
         expect(dockerInput.getPackageScanEnabled()).toBe(true)
         expect(dockerInput.getDrainTimeout()).toBe(300)
         expect(dockerInput.getShutdownTimeout()).toBe(120)

@@ -60,6 +60,7 @@ const configuration = {
     accessKey: 'develocity.example.com=short-lived',
     projectId: '',
     agentUrl: 'https://agent.example.com/agent.jar',
+    agentSha256: '',
     packageScanEnabled: true,
     allowUntrustedServer: undefined,
     buildxBuilder: '',

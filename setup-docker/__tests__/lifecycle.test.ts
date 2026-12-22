@@ -52,6 +52,7 @@ const configuration = {
     accessKey: '',
     projectId: '',
     agentUrl: 'https://agent.example.com/agent.jar',
+    agentSha256: '',
     packageScanEnabled: false,
     allowUntrustedServer: undefined,
     buildxBuilder: '',

@@ -5,8 +5,8 @@ import path from 'path'
 import {ChildProcess, execFileSync, spawn, spawnSync} from 'child_process'
 
 import * as auth from '../../build-scan-shared/src/auth/auth'
+import * as jar from './jar'
 
-const AGENT_JAR_NAME = 'develocity-docker-agent.jar'
 const AGENT_LOG_NAME = 'develocity-docker-agent.log'
 const SUBSCRIBED_MARKER = 'waiting for builds'
 // The agent's wording changed after 0.9.0, so accept both
@@ -45,6 +45,7 @@ export interface AgentConfiguration {
     accessKey: string
     projectId: string
     agentUrl: string
+    agentSha256: string
     packageScanEnabled: boolean
     allowUntrustedServer: boolean | undefined
     buildxBuilder: string
@@ -70,7 +71,7 @@ export async function start(configuration: AgentConfiguration): Promise<void> {
     // Each step gets its own directory, so a second setup in the same job reads and counts only its own agent
     const workDirectory = fs.mkdtempSync(path.join(runnerTemp(), 'develocity-docker-agent-'))
     const javaExecutable = await resolveJavaExecutable(configuration.javaHome)
-    const agentJar = await downloadAgent(configuration.agentUrl, workDirectory)
+    const agentJar = await jar.provideAgentJar(configuration.agentUrl, configuration.agentSha256, runnerTemp())
 
     // The agent and the post step's history count both use the builder resolved now, even if a later step
     // switches the current one
@@ -299,11 +300,6 @@ async function waitForSubscription(agent: ChildProcess, logFile: string): Promis
     }
     core.info(readLog(logFile))
     throw new Error(`The Develocity Docker agent did not subscribe to BuildKit within ${SUBSCRIPTION_TIMEOUT_SECONDS}s`)
-}
-
-async function downloadAgent(url: string, workDirectory: string): Promise<string> {
-    core.info(`Downloading the Develocity Docker agent from ${url}`)
-    return await toolCache.downloadTool(url, path.join(workDirectory, AGENT_JAR_NAME))
 }
 
 /**
