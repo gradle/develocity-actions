@@ -446,7 +446,7 @@ jobs:
 | `develocity-oidc-audience`              | *Optional*: Audience of the GitHub OIDC token, which has to match the workload identity rule                      | origin of `develocity-url` |
 | `develocity-injection-enabled`          | *Optional*: Whether to enable or not Develocity npm agent injection                                               |                            |
 | `develocity-url`                        | *Optional*: Develocity server URL                                                                                 |                            |
-| `develocity-npm-agent-version`          | *Optional*: Develocity npm agent version to be injected (ignored when `develocity-npm-agent-url-override` is set) | `latest`                   |
+| `develocity-npm-agent-version`          | *Optional*: Develocity npm agent version to be injected (ignored when `develocity-npm-agent-url-override` is set) | `5.0.0`                    |
 | `develocity-npm-agent-install-location` | *Optional*: Develocity npm agent installation location                                                            | `~/.node_libraries`        |
 | `develocity-pacote-version`             | *Optional*: Version of pacote to use to install the Develocity npm build agent                                    | `21.0.0`                   |
 | `develocity-allow-untrusted-server`     | *Optional*: Whether to allow communicating with untrusted server                                                  |                            |

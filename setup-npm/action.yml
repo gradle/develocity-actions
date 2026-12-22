@@ -31,7 +31,7 @@ inputs:
     description: 'When set, override the URL of the Develocity npm agent'
     required: false
   develocity-npm-agent-version:
-    description: 'Develocity npm agent version (ignored when `develocity-npm-agent-url-override` is set) (Default latest)'
+    description: 'Develocity npm agent version (ignored when `develocity-npm-agent-url-override` is set) (Default 5.0.0)'
     required: false
   develocity-npm-agent-install-location:
     description: 'Develocity npm agent installation location (Default ~/.node_libraries)'
