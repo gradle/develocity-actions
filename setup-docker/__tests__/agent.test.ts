@@ -122,6 +122,25 @@ describe('Develocity Docker agent', () => {
             })
         })
 
+        it.each([
+            'ERROR failed to publish Build Scan for ref=new',
+            'ERROR failed to publish Build Scan for ref=new from its history record',
+            'WARN no Build Scan for build ref=new: too many builds are queued',
+            'WARN no Build Scan for build ref=new on default: could not read its history record (gone)',
+            'INFO not replaying build ref=new on default: it was created before the agent started'
+        ])('counts a build the agent gave up on as of 0.9.2: %s', log => {
+            expect(buildOutcomes(log, new Set(['new']))).toEqual({published: 0, notPublished: 1, settled: 1})
+        })
+
+        it('counts a build published under a ref the agent then sees again only once', () => {
+            const log = [
+                'INFO Build Scan published to Develocity: https://develocity.example.com/s/aaaaaaaaaaaaa',
+                'WARN no Build Scan for build ref=new on default: its BuildKit worker is unknown, and a build with the same ref was published'
+            ].join('\n')
+
+            expect(buildOutcomes(log, new Set(['new'])).settled).toBe(1)
+        })
+
         it('ignores builds that are not expected', () => {
             const log = [
                 'INFO ignoring build created before the agent started at 2026-10-02T12:00:00Z (ref=old)',

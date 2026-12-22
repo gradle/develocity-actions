@@ -9,10 +9,12 @@ import * as jar from './jar'
 
 const AGENT_LOG_NAME = 'develocity-docker-agent.log'
 const SUBSCRIBED_MARKER = 'waiting for builds'
-// The agent's wording changed after 0.9.0, so accept both
+// The agent's wording changed after 0.9.0, so accept both here and below
 const SCAN_PUBLISHED = /(?:scan published|Build Scan published to Develocity): (\S+)/
 const BUILD_NOT_PUBLISHED = [
-    /failed to publish scan for ref=(\S+)/,
+    /failed to publish (?:scan|Build Scan) for ref=(\S+)/,
+    /no Build Scan for build ref=([^\s:]+).*: (?:too many builds are queued|could not read its history record)/,
+    /not replaying build ref=(\S+) on .*: it was created before the agent started/,
     /build history consumer failed on type=COMPLETE ref=(\S+)/,
     /ignoring build created before the agent started at \S+ \(ref=([^)\s]+)\)/
 ]
