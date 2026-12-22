@@ -518,14 +518,15 @@ The default `develocity-docker-agent-version` is the agent version this release 
 tested with. Develocity rejects an agent that is newer than the server supports, so check the
 compatibility of your server before raising it.
 
-#### Agent verification
+#### Agent verification and caching
 
 The action checks the SHA-256 of the agent jar before running it, and does not start an agent that doesn't
 match. It knows the SHA-256 of agent versions `0.9.0` to `0.9.2`. For any other version, or with
 `develocity-docker-agent-url-override`, provide it with `develocity-docker-agent-sha256`. Compute it from a
 jar whose [signature you verified](https://docs.develocity.ai/docker/current/docker-agent/).
 
-Without a known SHA-256, the action logs a warning and runs the jar without verifying it.
+A jar with a known SHA-256 is stored in the GitHub Actions cache, and checked again each time it is restored.
+Without one, the action logs a warning, and downloads the jar on every run without verifying it.
 
 ### Action inputs
 
@@ -540,7 +541,7 @@ Without a known SHA-256, the action logs a warning and runs the jar without veri
 | `develocity-allow-untrusted-server`    | *Optional*: Whether to allow communicating with untrusted server                                                   |                            |
 | `develocity-docker-agent-version`      | *Optional*: Develocity Docker agent version (ignored when `develocity-docker-agent-url-override` is set)           | `0.9.0`                    |
 | `develocity-docker-agent-url-override` | *Optional*: Override the URL to use to download the Develocity Docker agent jar                                    |                            |
-| `develocity-docker-agent-sha256`       | *Optional*: SHA-256 the agent jar must have. Needed to verify a version unknown to the action, or a URL            | known versions only        |
+| `develocity-docker-agent-sha256`       | *Optional*: SHA-256 the agent jar must have. Needed to verify and cache a version unknown to the action, or a URL  | known versions only        |
 | `develocity-docker-agent-java-home`    | *Optional*: JDK 21 or later used to run the agent. Detected from the runner when not set                           |                            |
 | `develocity-package-scan-enabled`      | *Optional*: Whether to catalogue the packages contained in each built image                                        | `true`                     |
 | `buildx-builder`                       | *Optional*: Name of the buildx builder to attach to. Required when the job builds on a builder that is not current |                            |
