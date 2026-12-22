@@ -30,10 +30,16 @@ inputs:
     description: >-
       Develocity Docker agent version (ignored when develocity-docker-agent-url-override is set). The default is
       the version this release of the action was tested with. Develocity rejects an agent newer than the server
-      supports (Default 0.9.0)
+      supports (Default 0.9.2)
     required: false
   develocity-docker-agent-url-override:
     description: 'Override the URL to use to download the Develocity Docker agent jar'
+    required: false
+  develocity-docker-agent-sha256:
+    description: >-
+      SHA-256 the Develocity Docker agent jar must have. Known for the versions published when this action was
+      released, so only needed with another version or with develocity-docker-agent-url-override. The jar is
+      neither verified nor cached when its SHA-256 is unknown
     required: false
   develocity-docker-agent-java-home:
     description: 'JDK 21 or later used to run the agent. Detected from the runner when not set'
@@ -43,9 +49,8 @@ inputs:
     required: false
   buildx-builder:
     description: >-
-      Name of the buildx builder to attach to. The agent attaches to whichever builder is current
-      when it starts, so a job building on another builder has to name it here. The builder has to
-      exist when this step runs
+      Name of the buildx builder to attach to at startup, instead of the current one. It has to exist when
+      this step runs. The agent finds the other builders by itself, except before version 0.9.2
     required: false
   drain-timeout:
     description: 'Seconds to wait for the agent to publish every captured build before stopping it. 0 skips the wait (Default 300)'

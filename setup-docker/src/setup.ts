@@ -12,6 +12,7 @@ export async function start(accessToken: string): Promise<void> {
         accessKey: accessToken,
         projectId: input.getDevelocityProjectId(),
         agentUrl: input.getAgentUrl(),
+        agentSha256: input.getAgentSha256(),
         packageScanEnabled: input.getPackageScanEnabled(),
         allowUntrustedServer: input.getDevelocityAllowUntrustedServer(),
         buildxBuilder: input.getBuildxBuilder(),
@@ -25,7 +26,9 @@ export async function start(accessToken: string): Promise<void> {
  */
 export async function stop(): Promise<void> {
     const scans = await agent.stop(input.getDrainTimeout(), input.getShutdownTimeout())
-    await dumpSummary(scans, input.getAddJobSummary())
+    if (scans) {
+        await dumpSummary(scans, input.getAddJobSummary())
+    }
 }
 
 async function dumpSummary(scans: string[], addJobSummary: boolean): Promise<void> {
