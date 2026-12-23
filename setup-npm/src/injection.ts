@@ -2,7 +2,6 @@ import * as core from '@actions/core'
 import * as exec from '@actions/exec'
 
 import * as agent from './agent'
-import {parseUrlOverride} from './credentials'
 import * as input from '../../build-scan-shared/src/setup/input'
 import * as npmInput from './input'
 import * as io from '../../build-scan-shared/src/utils/io'
@@ -40,9 +39,8 @@ async function installDevelocityAgent(
 ): Promise<void> {
     const agentDir = path.join(develocityAgentInstallLocation, '@gradle-tech', 'develocity-agent')
 
-    const {url, displayUrl, headers} = parseUrlOverride(agentUrlOverride)
     if (agentUrlOverride) {
-        core.info(`Installing Develocity npm agent from overridden url ${displayUrl} to ${agentDir}`)
+        core.info(`Installing Develocity npm agent from the overridden URL to ${agentDir}`)
     } else {
         core.info(`Installing Develocity npm agent version ${version} to ${agentDir}`)
     }
@@ -56,7 +54,7 @@ async function installDevelocityAgent(
     }
 
     try {
-        await agent.installAgent({urlOverride: url, version, integrity, headers}, agentDir)
+        await agent.installAgent({urlOverride: agentUrlOverride, version, integrity}, agentDir)
         core.info('Develocity npm agent installed successfully')
     } catch (error) {
         throw new Error(`Failed to install Develocity npm agent: ${error}`)

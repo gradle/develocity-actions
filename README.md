@@ -450,7 +450,8 @@ and a package from an overridden URL is not checked at all.
 
 An agent that is already installed is only replaced once the new one is downloaded and verified. A server behind
 `develocity-npm-agent-url-override` must not send the package with a `Content-Encoding` header: the integrity would be
-computed on the decoded content, and not match.
+computed on the decoded content, and not match. A user name or password in that URL is sent as it is written, so
+credentials that need percent-encoding do not work. The action does not log the URL.
 
 ### Action inputs
 

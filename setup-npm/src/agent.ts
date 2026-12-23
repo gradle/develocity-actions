@@ -13,7 +13,6 @@ export interface AgentPackage {
     urlOverride: string
     version: string
     integrity: string
-    headers?: Record<string, string>
 }
 
 /**
@@ -22,20 +21,14 @@ export interface AgentPackage {
  * comes from a container image.
  */
 export async function installAgent(
-    {urlOverride, version, integrity, headers = {}}: AgentPackage,
+    {urlOverride, version, integrity}: AgentPackage,
     agentDir: string,
     timeout?: number
 ): Promise<void> {
     const tempDir = fs.mkdtempSync(path.join(process.env['RUNNER_TEMP'] || os.tmpdir(), 'develocity-npm-agent-'))
     const cache = path.join(tempDir, 'cache')
     try {
-        // Missing from the types of pacote
-        const httpOptions = {headers, ...(timeout ? {timeout} : {})}
-        const content = await pacote.tarball(urlOverride || `${AGENT_PACKAGE}@${version}`, {
-            ...httpOptions,
-            cache,
-            ...(integrity ? {integrity} : {})
-        })
+        const content = await download({urlOverride, version, integrity}, cache, timeout)
         const tarball = path.join(tempDir, 'agent.tgz')
         fs.writeFileSync(tarball, content)
 
@@ -47,6 +40,28 @@ export async function installAgent(
         await extract(tarball, packageDir, agentDir, cache)
     } finally {
         cleanUp(tempDir)
+    }
+}
+
+/**
+ * An override can contain credentials, and the messages of pacote contain the URL.
+ */
+async function download(
+    {urlOverride, version, integrity}: AgentPackage,
+    cache: string,
+    timeout?: number
+): Promise<Buffer> {
+    // pacote sends pkgid as a header, also after a redirect to another host, and by default it contains the URL
+    const untypedOptions = {pkgid: AGENT_PACKAGE, ...(timeout ? {timeout} : {})}
+    const options = {...untypedOptions, cache, ...(integrity ? {integrity} : {})}
+    if (!urlOverride) {
+        return pacote.tarball(`${AGENT_PACKAGE}@${version}`, options)
+    }
+    try {
+        return await pacote.tarball(urlOverride, options)
+    } catch (error) {
+        const {code, name} = error as {code?: string; name: string}
+        throw new Error(`could not download the package from the overridden URL (${code ?? name})`)
     }
 }
 
