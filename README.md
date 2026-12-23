@@ -436,6 +436,23 @@ jobs:
         run: npm run build
 ```
 
+### Agent version and verification
+
+The default `develocity-npm-agent-version` is the agent version this release of the action was tested with. Set
+it to `latest` to always install the latest one.
+
+The action knows the SHA-512 integrity of agent versions `4.1.1` and `5.0.0`, and does not install a package that
+doesn't match. For any other version, or with `develocity-npm-agent-url-override`, provide it with
+`develocity-npm-agent-integrity`. Take it from a package whose
+[signature you verified](https://docs.develocity.ai/npm/current/npm-agent/). Without a known integrity the action
+logs a warning: a version from the npm registry is then only checked against the integrity the registry reports,
+and a package from an overridden URL is not checked at all.
+
+An agent that is already installed is only replaced once the new one is downloaded and verified. A server behind
+`develocity-npm-agent-url-override` must not send the package with a `Content-Encoding` header: the integrity would be
+computed on the decoded content, and not match. A user name or password in that URL is sent as it is written, so
+credentials that need percent-encoding do not work. The action does not log the URL.
+
 ### Action inputs
 
 | Name                                    | Description                                                                                                       | Default                    |
@@ -446,9 +463,10 @@ jobs:
 | `develocity-oidc-audience`              | *Optional*: Audience of the GitHub OIDC token, which has to match the workload identity rule                      | origin of `develocity-url` |
 | `develocity-injection-enabled`          | *Optional*: Whether to enable or not Develocity npm agent injection                                               |                            |
 | `develocity-url`                        | *Optional*: Develocity server URL                                                                                 |                            |
-| `develocity-npm-agent-version`          | *Optional*: Develocity npm agent version to be injected (ignored when `develocity-npm-agent-url-override` is set) | `latest`                   |
+| `develocity-npm-agent-version`          | *Optional*: Develocity npm agent version to be injected (ignored when `develocity-npm-agent-url-override` is set) | `5.0.0`                    |
+| `develocity-npm-agent-integrity`        | *Optional*: Expected SHA-512 integrity of the agent package (`sha512-...`). Known for the default version         |                            |
 | `develocity-npm-agent-install-location` | *Optional*: Develocity npm agent installation location                                                            | `~/.node_libraries`        |
-| `develocity-pacote-version`             | *Optional*: Version of pacote to use to install the Develocity npm build agent                                    | `21.0.0`                   |
+| `develocity-pacote-version`             | *Deprecated*: Ignored, pacote is now bundled with the action                                                      |                            |
 | `develocity-allow-untrusted-server`     | *Optional*: Whether to allow communicating with untrusted server                                                  |                            |
 | `develocity-npm-agent-url-override`     | *Optional*: Override the URL to use to download the Develocity NPM agent                                          |                            |
 

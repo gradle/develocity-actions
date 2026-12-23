@@ -1,6 +1,7 @@
 import * as core from '@actions/core'
 import * as exec from '@actions/exec'
 
+import * as agent from './agent'
 import * as input from '../../build-scan-shared/src/setup/input'
 import * as npmInput from './input'
 import * as io from '../../build-scan-shared/src/utils/io'
@@ -13,13 +14,14 @@ export async function installDevelocity(): Promise<void> {
     if (input.getDevelocityInjectionEnabled()) {
         const agentUrlOverride = npmInput.getDevelocityNpmAgentUrlOverride()
         const version = npmInput.getDevelocityNpmAgentVersion()
+        const integrity = npmInput.getDevelocityNpmAgentIntegrity()
         const agentInstallLocation = npmInput.getDevelocityNpmAgentInstallLocation()
         const expandedInstallLocation = agentInstallLocation.replace(/^~/, os.homedir())
         const wrappersDir = path.join(expandedInstallLocation, '.develocity-npm-wrapper')
 
         io.mkdirSync(wrappersDir)
 
-        await installDevelocityAgent(agentUrlOverride, version, expandedInstallLocation)
+        await installDevelocityAgent(agentUrlOverride, version, integrity, expandedInstallLocation)
         await createWrapperScripts(wrappersDir, expandedInstallLocation)
 
         configureEnvironment(wrappersDir)
@@ -32,30 +34,27 @@ export async function installDevelocity(): Promise<void> {
 async function installDevelocityAgent(
     agentUrlOverride: string,
     version: string,
+    integrity: string,
     develocityAgentInstallLocation: string
 ): Promise<void> {
     const agentDir = path.join(develocityAgentInstallLocation, '@gradle-tech', 'develocity-agent')
 
     if (agentUrlOverride) {
-        core.info(`Installing Develocity npm agent from overridden url ${agentUrlOverride} to ${agentDir}`)
+        core.info(`Installing Develocity npm agent from the overridden URL to ${agentDir}`)
     } else {
         core.info(`Installing Develocity npm agent version ${version} to ${agentDir}`)
     }
 
-    // Create the directory
-    io.mkdirSync(agentDir)
-
-    // Use pacote to extract the agent
-    const packageName = agentUrlOverride
-        ? agentUrlOverride
-        : version === 'latest'
-          ? '@gradle-tech/develocity-agent'
-          : `@gradle-tech/develocity-agent@${version}`
-
-    const pacoteVersion = npmInput.getDevelocityPacoteVersion()
+    if (!integrity) {
+        core.warning(
+            agentUrlOverride
+                ? 'No integrity is known for this Develocity npm agent, so the download is not verified. Set develocity-npm-agent-integrity to verify it'
+                : 'No integrity is known for this Develocity npm agent version, so it is only checked against the one the npm registry reports. Set develocity-npm-agent-integrity to verify it'
+        )
+    }
 
     try {
-        await exec.exec('npm', ['exec', '-y', '--', `pacote@${pacoteVersion}`, 'extract', packageName, agentDir])
+        await agent.installAgent({urlOverride: agentUrlOverride, version, integrity}, agentDir)
         core.info('Develocity npm agent installed successfully')
     } catch (error) {
         throw new Error(`Failed to install Develocity npm agent: ${error}`)

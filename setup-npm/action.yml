@@ -31,7 +31,12 @@ inputs:
     description: 'When set, override the URL of the Develocity npm agent'
     required: false
   develocity-npm-agent-version:
-    description: 'Develocity npm agent version (ignored when `develocity-npm-agent-url-override` is set) (Default latest)'
+    description: 'Develocity npm agent version (ignored when `develocity-npm-agent-url-override` is set) (Default 5.0.0)'
+    required: false
+  develocity-npm-agent-integrity:
+    description: >-
+      SHA-512 integrity the Develocity npm agent package must have, as in package-lock.json (sha512-...). Known for
+      the default version, so only needed with another version or with develocity-npm-agent-url-override
     required: false
   develocity-npm-agent-install-location:
     description: 'Develocity npm agent installation location (Default ~/.node_libraries)'
@@ -40,7 +45,8 @@ inputs:
     description: 'Whether to allow communicating with untrusted server'
     required: false
   develocity-pacote-version:
-    description: 'Version of pacote to use to install the Develocity npm build agent (Default 21.0.0)'
+    description: 'Ignored, pacote is now bundled with the action'
+    deprecationMessage: 'develocity-pacote-version is ignored, pacote is now bundled with the action'
     required: false
 
 runs:
