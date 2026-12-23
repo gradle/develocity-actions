@@ -211,14 +211,34 @@ describe('Develocity npm agent installation', () => {
         expect(output).toContain('Could not delete')
     })
 
-    it('does not log the credentials of the override', async () => {
+    it('sends the credentials of the override decoded, and does not log them', async () => {
+        const authorizations: (string | undefined)[] = []
+        server.on('request', request => authorizations.push(request.headers.authorization))
         setInput('develocity-npm-agent-url-override', url.replace('http://', 'http://user:p%40ss@'))
 
         await installDevelocity()
 
+        expect(authorizations).toEqual([`Basic ${Buffer.from('user:p@ss').toString('base64')}`])
         expect(output.split('\n').filter(line => line.includes('p%40ss') && !line.startsWith('::add-mask::'))).toEqual(
             []
         )
         expect(output).toContain(`from overridden url ${url} to`)
+    })
+
+    it('does not send the credentials to another host after a redirect', async () => {
+        const requests: http.IncomingMessage[] = []
+        server.on('request', request => requests.push(request))
+        const sendPackage = respond
+        respond = response => {
+            respond = sendPackage
+            response.writeHead(302, {location: url.replace('127.0.0.1', 'localhost')}).end()
+        }
+        setInput('develocity-npm-agent-url-override', url.replace('http://', 'http://user:p%40ss@'))
+
+        await installDevelocity()
+
+        expect(requests.map(({headers}) => headers.host?.split(':')[0])).toEqual(['127.0.0.1', 'localhost'])
+        expect(requests[1].headers.authorization).toBeUndefined()
+        expect(JSON.stringify(requests[1].headers)).not.toContain('p%40ss')
     })
 })

@@ -13,6 +13,7 @@ export interface AgentPackage {
     urlOverride: string
     version: string
     integrity: string
+    headers?: Record<string, string>
 }
 
 /**
@@ -21,7 +22,7 @@ export interface AgentPackage {
  * comes from a container image.
  */
 export async function installAgent(
-    {urlOverride, version, integrity}: AgentPackage,
+    {urlOverride, version, integrity, headers = {}}: AgentPackage,
     agentDir: string,
     timeout?: number
 ): Promise<void> {
@@ -29,7 +30,7 @@ export async function installAgent(
     const cache = path.join(tempDir, 'cache')
     try {
         // Missing from the types of pacote
-        const httpOptions = timeout ? {timeout} : {}
+        const httpOptions = {headers, ...(timeout ? {timeout} : {})}
         const content = await pacote.tarball(urlOverride || `${AGENT_PACKAGE}@${version}`, {
             ...httpOptions,
             cache,
