@@ -38,12 +38,12 @@ export async function installAgent(
         const tarball = path.join(tempDir, 'agent.tgz')
         fs.writeFileSync(tarball, content)
 
-        const trialDir = path.join(tempDir, 'package')
-        await pacote.extract(`file:${tarball}`, trialDir, {cache})
-        if (!fs.existsSync(path.join(trialDir, 'package.json'))) {
+        const packageDir = path.join(tempDir, 'package')
+        await pacote.extract(`file:${tarball}`, packageDir, {cache})
+        if (!fs.existsSync(path.join(packageDir, 'package.json'))) {
             throw new Error('the package has no package.json')
         }
-        await extract(tarball, trialDir, agentDir, cache)
+        await extract(tarball, packageDir, agentDir, cache)
     } finally {
         cleanUp(tempDir)
     }
@@ -64,15 +64,15 @@ function cleanUp(tempDir: string): void {
  * Jobs on a self-hosted runner can share agentDir, and pacote does not support concurrent extractions into one directory.
  * An agent that is already complete must stay untouched, as another job can be using it.
  */
-async function extract(tarball: string, expectedDir: string, agentDir: string, cache: string): Promise<void> {
+async function extract(tarball: string, packageDir: string, agentDir: string, cache: string): Promise<void> {
     let failure: unknown
     for (let attempt = 1; attempt <= EXTRACTION_ATTEMPTS; attempt++) {
-        if (hasSameContent(expectedDir, agentDir)) {
+        if (containsPackage(packageDir, agentDir)) {
             return
         }
         try {
             await pacote.extract(`file:${tarball}`, agentDir, {cache})
-            if (hasSameContent(expectedDir, agentDir)) {
+            if (containsPackage(packageDir, agentDir)) {
                 return
             }
             failure = new Error(`${agentDir} was changed during the installation`)
@@ -81,22 +81,18 @@ async function extract(tarball: string, expectedDir: string, agentDir: string, c
         }
         await new Promise(resolve => setTimeout(resolve, Math.random() * attempt * 1000))
     }
-    if (!hasSameContent(expectedDir, agentDir)) {
+    if (!containsPackage(packageDir, agentDir)) {
         throw failure
     }
 }
 
-function hasSameContent(expectedDir: string, actualDir: string): boolean {
+/**
+ * Files that are not in the package are ignored, as pacote does not delete a node_modules directory in its destination.
+ */
+function containsPackage(packageDir: string, dir: string): boolean {
     try {
-        const expected = listFiles(expectedDir)
-        const actual = listFiles(actualDir)
-        return (
-            expected.length === actual.length &&
-            expected.every(
-                (file, index) =>
-                    file === actual[index] &&
-                    fs.readFileSync(path.join(expectedDir, file)).equals(fs.readFileSync(path.join(actualDir, file)))
-            )
+        return listFiles(packageDir).every(file =>
+            fs.readFileSync(path.join(packageDir, file)).equals(fs.readFileSync(path.join(dir, file)))
         )
     } catch {
         return false
@@ -108,5 +104,4 @@ function listFiles(dir: string): string[] {
         .readdirSync(dir, {recursive: true, withFileTypes: true})
         .filter(entry => !entry.isDirectory())
         .map(entry => path.relative(dir, path.join(entry.parentPath, entry.name)))
-        .sort()
 }

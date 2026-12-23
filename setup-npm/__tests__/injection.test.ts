@@ -180,6 +180,17 @@ describe('Develocity npm agent installation', () => {
         expect(installedAgent()).toBe('2.0.0')
     })
 
+    it('replaces an installed agent that has a node_modules directory', async () => {
+        installExistingAgent()
+        fs.mkdirSync(path.join(agentDir, 'node_modules', 'foo'), {recursive: true})
+        fs.writeFileSync(path.join(agentDir, 'node_modules', 'foo', 'package.json'), '{}')
+
+        await installDevelocity()
+
+        expect(installedAgent()).toBe('2.0.0')
+        expect(fs.existsSync(path.join(agentDir, 'only-in-existing.js'))).toBe(false)
+    })
+
     it('repairs an installed agent that is incomplete', async () => {
         await installDevelocity()
         fs.rmSync(path.join(agentDir, 'package.json'))
